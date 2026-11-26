@@ -84,9 +84,7 @@ jobs:
           HONEYCOMB_MARKERS_API_KEY: ${{ secrets.HONEYCOMB_MARKERS_API_KEY }}
 
       - name: Send Honeycomb deployment.finished event
-        run: scripts/send-deployment-finished.sh "$VERSION" "$COLLECTOR_VERSION" "$RUN_URL"
+        run: scripts/send-deployment-finished.sh "$VERSION"
         env:
           VERSION: ${{ github.event.inputs.version }}
-          COLLECTOR_VERSION: ${{ github.event.inputs.collector_version }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           HONEYCOMB_GOAL_WEBHOOK: ${{ secrets.HONEYCOMB_GOAL_WEBHOOK }}

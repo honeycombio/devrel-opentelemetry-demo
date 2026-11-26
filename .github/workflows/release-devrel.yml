@@ -106,11 +106,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Send Honeycomb deployment.finished event
-        run: scripts/send-deployment-finished.sh "$VERSION" "$VERSION-collector" "$RUN_URL"
+        run: scripts/send-deployment-finished.sh "$VERSION"
         env:
           VERSION: ${{ github.ref_name }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           HONEYCOMB_GOAL_WEBHOOK: ${{ secrets.HONEYCOMB_GOAL_WEBHOOK }}
