@@ -6,6 +6,7 @@ const {getNodeAutoInstrumentations} = require('@opentelemetry/auto-instrumentati
 const {OTLPTraceExporter} = require('@opentelemetry/exporter-trace-otlp-grpc');
 const {OTLPMetricExporter} = require('@opentelemetry/exporter-metrics-otlp-grpc');
 const {OTLPLogExporter} = require('@opentelemetry/exporter-logs-otlp-grpc');
+const {BaggageSpanProcessor} = require('@opentelemetry/baggage-span-processor');
 const {BatchSpanProcessor} = require('@opentelemetry/sdk-trace');
 const {BatchLogRecordProcessor} = require('@opentelemetry/sdk-logs');
 const {PeriodicExportingMetricReader} = require('@opentelemetry/sdk-metrics');
@@ -15,6 +16,8 @@ const {containerDetector} = require('@opentelemetry/resource-detector-container'
 const {gcpDetector} = require('@opentelemetry/resource-detector-gcp');
 const {envDetector, hostDetector, osDetector, processDetector} = require('@opentelemetry/resources');
 
+const BAGGAGE_SPAN_ATTRIBUTES = ['session.id', 'enduser.id'];
+
 const sdk = new NodeSDK({
   instrumentations: getNodeAutoInstrumentations({
     // disable fs/dns/net instrumentation to reduce noise
@@ -23,6 +26,7 @@ const sdk = new NodeSDK({
     '@opentelemetry/instrumentation-net': { enabled: false },
   }),
   spanProcessors: [
+    new BaggageSpanProcessor(key => BAGGAGE_SPAN_ATTRIBUTES.includes(key)),
     new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })
   ],
   logRecordProcessors: [
