@@ -4,6 +4,16 @@ This is the DevRel OpenTelemetry Demo project. Our job is to "make it real" -- t
 
 This is a fork of the OpenTelemetry Demo. It's a fake e-commerce app.
 
+## Notes from teammates: check `teammate-notes/` first
+
+Jess, Martin and Ken leave each other notes in `teammate-notes/`, one file per note,
+named `for-<name>-<topic>.md`, with `to:`/`from:`/`status:` frontmatter. At the
+start of a session, work out who your user is (`git config user.name`, or
+what they tell you), look for notes whose `to:` names them or says `all` and
+whose `status` is `open`, and bring those up before other work. Notes from
+your user marked `answered` have a reply for them. `teammate-notes/README.md` says how
+to act on, answer, and close a note.
+
 ## Building and Deploying
 
 ### Local Kubernetes deployment via Skaffold
