@@ -384,6 +384,22 @@ opentelemetry-collector:
           s3_partition_format: '%Y/%m/%d/%H'
           file_prefix: some_test_data_is_better_than_none_
         marshaler: otlp_json
+        # One S3 object per minute per signal per collector pod, instead of
+        # one PUT per incoming request (which racked up the S3 bill).
+        # exporterhelper's batching is off unless `batch` is configured.
+        # A batch flushes at flush_timeout or when it reaches min_size,
+        # whichever comes first; min_size is set far above a minute of
+        # traffic so the timer is what fires. Overflowing queue_size drops
+        # S3 samples only (block_on_overflow is false).
+        sending_queue:
+          sizer: items
+          queue_size: 1000000
+          batch:
+            flush_timeout: 60s
+            min_size: 500000
+            max_size: 1000000
+        # A minute of data is a much bigger PUT than the 5s default allows for.
+        timeout: 30s
       otlp/honeycomb:
         endpoint: api.honeycomb.io:443
         headers:
