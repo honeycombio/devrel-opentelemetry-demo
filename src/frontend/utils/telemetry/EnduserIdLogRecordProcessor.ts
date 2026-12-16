@@ -5,15 +5,18 @@ import { LogRecordProcessor, ReadWriteLogRecord } from "@opentelemetry/sdk-logs"
 import SessionGateway from "../../gateways/Session.gateway";
 import { AttributeNames } from "../enums/AttributeNames";
 
-const { userId } = SessionGateway.getSession();
-
 export class EnduserIdLogRecordProcessor implements LogRecordProcessor {
     forceFlush(): Promise<void> {
         return Promise.resolve();
     }
 
     onEmit(logRecord: ReadWriteLogRecord): void {
+        const { userId, corporateUserId, company } = SessionGateway.getSession();
         logRecord.setAttribute(AttributeNames.ENDUSER_ID, userId);
+        if (corporateUserId && company) {
+            logRecord.setAttribute(AttributeNames.CORPORATE_USER_ID, corporateUserId);
+            logRecord.setAttribute(AttributeNames.COMPANY, company);
+        }
     }
 
     shutdown(): Promise<void> {
