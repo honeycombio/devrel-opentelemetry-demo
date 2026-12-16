@@ -61,6 +61,12 @@ components:
         value: "telemetry-docs"
       - name: TELEMETRY_DOCS_PORT
         value: "8000"
+  recommendation:
+    envOverrides:
+      # The chart still configures the old Python service for gRPC on 4317;
+      # the Spring Boot starter exports OTLP over HTTP.
+      - name: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://$(OTEL_COLLECTOR_NAME):4318
 
 opentelemetry-collector:
   enabled: true
