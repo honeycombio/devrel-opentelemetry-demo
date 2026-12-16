@@ -35,13 +35,13 @@ const {
   IS_SYNTHETIC_REQUEST = '',
 } = typeof window !== 'undefined' ? window.ENV : {};
 
-const tracesUrl = NEXT_PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || 'http://localhost:4318/v1/traces';
-const logsUrl = NEXT_PUBLIC_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT || 'http://localhost:4318/v1/logs';
-const exportUrls = [tracesUrl, logsUrl];
-
 const batchProcessorConfig = { scheduledDelayMillis: 500 };
 
 const FrontendTracer = async () => {
+  const tracesUrl = new URL(NEXT_PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT || '/otlp-http/v1/traces', window.location.origin).href;
+  const logsUrl = new URL(NEXT_PUBLIC_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT || '/otlp-http/v1/logs', window.location.origin).href;
+  const exportUrls = [tracesUrl, logsUrl];
+
   await sessionManager.start();
 
   const documentProvider = createLocationDocumentProvider();
