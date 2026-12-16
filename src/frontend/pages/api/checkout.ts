@@ -21,7 +21,9 @@ const handler = async ({ method, body, query }: NextApiRequest, res: NextApiResp
   switch (method) {
     case 'POST': {
       const { currencyCode = '' } = query;
-      const orderData = body as PlaceOrderRequest;
+      // fromJSON fills fields a client leaves out (e.g. the iOS app sends no paymentStrategy);
+      // a bare cast leaves them undefined and the gRPC encoder throws "invalid int32: undefined".
+      const orderData = PlaceOrderRequest.fromJSON(body);
 
       let placeOrderResponse: PlaceOrderResponse;
       try {
