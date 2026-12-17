@@ -134,6 +134,37 @@ mangled several ARNs, and these side effects came and went:
   error, then deleted. `aws-cost-test4` and `aws-cost-test5` briefly used the
   `battleships-dev-firehose-delivery` role, which wasn't changed.
 
+## Temporary payload capture (in progress)
+
+The streamed values reach Honeycomb's `metrics` dataset with no attributes at
+all: no `ServiceName`, no `Currency`, not even the resource attributes. The
+main Firehose backs up only failed deliveries, and every delivery succeeded,
+so nothing shows what AWS sent. To see the raw OTel 1.0 payload, a second
+stream writes a copy straight to S3 under `capture/`:
+
+```bash
+export AWS_PROFILE=really-devrel-sandbox AWS_REGION=us-east-1
+aws firehose create-delivery-stream --delivery-stream-name aws-billing-capture \
+  --delivery-stream-type DirectPut \
+  --extended-s3-destination-configuration '{"RoleARN":"arn:aws:iam::657166037864:role/aws-cost-firehose-delivery","BucketARN":"arn:aws:s3:::devrel-aws-cost-firehose-backup-657166037864","Prefix":"capture/","ErrorOutputPrefix":"capture-errors/","BufferingHints":{"SizeInMBs":1,"IntervalInSeconds":60},"CompressionFormat":"UNCOMPRESSED"}' \
+  --tags Key=purpose,Value=aws-cost-to-honeycomb
+aws iam put-role-policy --role-name aws-cost-metric-stream --policy-name firehose-put-capture \
+  --policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["firehose:PutRecord","firehose:PutRecordBatch"],"Resource":"arn:aws:firehose:us-east-1:657166037864:deliverystream/aws-billing-capture"}]}'
+aws cloudwatch put-metric-stream --name aws-billing-capture \
+  --firehose-arn 'arn:aws:firehose:us-east-1:657166037864:deliverystream/aws-billing-capture' \
+  --role-arn 'arn:aws:iam::657166037864:role/aws-cost-metric-stream' \
+  --output-format opentelemetry1.0 --include-filters Namespace=AWS/Billing \
+  --tags Key=purpose,Value=aws-cost-to-honeycomb
+```
+
+Remove it once a payload is captured:
+
+```bash
+aws cloudwatch delete-metric-stream --name aws-billing-capture
+aws firehose delete-delivery-stream --delivery-stream-name aws-billing-capture
+aws iam delete-role-policy --role-name aws-cost-metric-stream --policy-name firehose-put-capture
+```
+
 ## Teardown
 
 ```bash
