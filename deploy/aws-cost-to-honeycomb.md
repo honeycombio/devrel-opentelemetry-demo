@@ -134,36 +134,38 @@ mangled several ARNs, and these side effects came and went:
   error, then deleted. `aws-cost-test4` and `aws-cost-test5` briefly used the
   `battleships-dev-firehose-delivery` role, which wasn't changed.
 
-## Temporary payload capture (in progress)
+## Why the streamed values have no labels
 
-The streamed values reach Honeycomb's `metrics` dataset with no attributes at
-all: no `ServiceName`, no `Currency`, not even the resource attributes. The
-main Firehose backs up only failed deliveries, and every delivery succeeded,
-so nothing shows what AWS sent. To see the raw OTel 1.0 payload, a second
-stream writes a copy straight to S3 under `capture/`:
+The streamed values reach Honeycomb's `metrics` dataset with no attributes:
+you can't group them by service. A temporary capture stream
+(`aws-billing-capture`, a second Firehose writing to S3 under `capture/`, and
+an inline policy `firehose-put-capture` on `aws-cost-metric-stream`) saved one
+raw payload, and was then deleted along with the captured files.
 
-```bash
-export AWS_PROFILE=really-devrel-sandbox AWS_REGION=us-east-1
-aws firehose create-delivery-stream --delivery-stream-name aws-billing-capture \
-  --delivery-stream-type DirectPut \
-  --extended-s3-destination-configuration '{"RoleARN":"arn:aws:iam::657166037864:role/aws-cost-firehose-delivery","BucketARN":"arn:aws:s3:::devrel-aws-cost-firehose-backup-657166037864","Prefix":"capture/","ErrorOutputPrefix":"capture-errors/","BufferingHints":{"SizeInMBs":1,"IntervalInSeconds":60},"CompressionFormat":"UNCOMPRESSED"}' \
-  --tags Key=purpose,Value=aws-cost-to-honeycomb
-aws iam put-role-policy --role-name aws-cost-metric-stream --policy-name firehose-put-capture \
-  --policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["firehose:PutRecord","firehose:PutRecordBatch"],"Resource":"arn:aws:firehose:us-east-1:657166037864:deliverystream/aws-billing-capture"}]}'
-aws cloudwatch put-metric-stream --name aws-billing-capture \
-  --firehose-arn 'arn:aws:firehose:us-east-1:657166037864:deliverystream/aws-billing-capture' \
-  --role-arn 'arn:aws:iam::657166037864:role/aws-cost-metric-stream' \
-  --output-format opentelemetry1.0 --include-filters Namespace=AWS/Billing \
-  --tags Key=purpose,Value=aws-cost-to-honeycomb
-```
+What AWS sends (OTLP protobuf, size-delimited records):
 
-Remove it once a payload is captured:
+- Resource attributes `cloud.provider`, `cloud.account.id`, `cloud.region`,
+  `aws.exporter.arn`.
+- On each summary data point: `Namespace`, `MetricName`, and `Dimensions`,
+  a nested map (`kvlistValue`) holding `ServiceName` and `Currency`.
 
-```bash
-aws cloudwatch delete-metric-stream --name aws-billing-capture
-aws firehose delete-delivery-stream --delivery-stream-name aws-billing-capture
-aws iam delete-role-policy --role-name aws-cost-metric-stream --policy-name firehose-put-capture
-```
+What Honeycomb keeps:
+
+- Through `/1/kinesis_events`: no attributes at all.
+- Replaying the same payload to `/v1/metrics`: `MetricName` survives;
+  `Namespace`, `cloud.account.id` and the whole `Dimensions` map don't.
+- A probe sent to `/v1/metrics`: flat string attributes (`ServiceName`,
+  `probe.resource`) survive. A nested map is dropped, not flattened.
+
+So the service name exists only inside a nested map, which Honeycomb drops.
+To get it, something has to flatten `Dimensions` before Honeycomb, or the
+values have to come from somewhere else (`scripts/backfill-aws-billing.py`
+already produces labeled events).
+
+The replay and probe left extra points in `metrics` around 19:28–19:33 UTC
+on the day of the test: a duplicate set of `EstimatedCharges` values
+(the ones with `MetricName`), and the metrics `probe.gauge` and
+`probe.summary`.
 
 ## Teardown
 
