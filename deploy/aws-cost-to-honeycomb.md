@@ -6,8 +6,11 @@ records the commands so they can be rebuilt, torn down or moved into code.
 - **AWS account:** 657166037864 (profile `really-devrel-sandbox`)
 - **Region:** `us-east-1`. AWS publishes billing metrics only there.
 - **Destination:** Honeycomb dogfood, team `devrel-demo`, environment
-  `aws-cost`, dataset `aws-billing`. The ingest key below is shown as
-  `$HONEYCOMB_INGEST_KEY`.
+  `aws-cost`. The streamed billing metrics land in the `metrics` dataset:
+  Honeycomb puts all OTel metrics there, whatever dataset name the URL
+  carries (logs and spans go to a dataset named for their `service.name`).
+  The backfill events are in `aws-billing-backfill`. The ingest key below
+  is shown as `$HONEYCOMB_INGEST_KEY`.
 - **Tag:** every resource that takes tags has `purpose=aws-cost-to-honeycomb`.
 
 ## Gotcha: zsh eats `$VAR:role`
@@ -40,6 +43,7 @@ and environment), one event per published data point, with
 CloudWatch metric stream aws-billing-to-honeycomb (AWS/Billing only, OTel 1.0 format)
   → Firehose aws-billing-to-honeycomb
   → https://api-dogfood.honeycomb.io/1/kinesis_events/aws-billing
+  → Honeycomb dataset `metrics` (the URL's dataset name is ignored for metrics)
   (failed deliveries → s3://devrel-aws-cost-firehose-backup-657166037864/failed/)
   (delivery errors   → CloudWatch Logs /aws/firehose/aws-billing-to-honeycomb)
 ```
