@@ -1,0 +1,159 @@
+# Plan: AWS cost data in Honeycomb
+
+Status: CloudWatch billing estimates stream into Honeycomb and work. The bill
+export (CUR 2.0) part, which was the main plan, isn't started. The next steps
+are below, in order.
+
+The goal, in Jess's words: "catch weird services that we didn't know we were
+spending on". Freshness of a day or so is plenty.
+
+## Where things are
+
+- **Record of every AWS resource created by hand, with setup and teardown
+  commands:** `deploy/aws-cost-to-honeycomb.md`. Keep it current: add every
+  AWS command you run that creates, changes or deletes something.
+- **Report and decision log:** claude.ai artifact "AWS cost into Honeycomb"
+  (slug `e0656e6b-dc0a-492a-a983-47e713367675`,
+  https://claude.ai/artifact/Ui9RjMd2CBuWnmP2Go7LFn). It compares the options;
+  Jess's decisions came in its comment threads.
+- **Backfill script:** `scripts/backfill-aws-billing.py` (`--dry-run` to
+  preview).
+- **AWS:** account 657166037864, profile `really-devrel-sandbox`, region
+  `us-east-1` (billing data lives only there). SSO tokens expire; if the CLI
+  says "Token has expired", ask Jess to run
+  `aws sso login --profile really-devrel-sandbox`.
+- **Honeycomb:** dogfood, team `devrel-demo`, environment `aws-cost`
+  (https://ui-dogfood.honeycomb.io/devrel-demo/environments/aws-cost/). The
+  ingest key is in this session's history, not in the repo. Jess considers
+  ingest keys non-secret, but keep it out of committed files anyway.
+  - `metrics`: the live CloudWatch stream. Month-to-date estimate per service:
+    `MAX(amazonaws.com/AWS/Billing/EstimatedCharges)` grouped by
+    `Dimensions.ServiceName`. The row with no service name is AWS's total.
+  - `aws-billing-backfill`: 14 days of the same estimates before the stream
+    started, one event per update, with spend since the previous update in
+    `aws.billing.charges_since_last_update`.
+
+## Decisions already made
+
+- **Data sources:** use the CUR 2.0 bill export, which covers every service,
+  and also the CloudWatch `EstimatedCharges` metrics. That second part is done.
+- **Not doing:** OpenCost or Prometheus.
+- **Cost measure:** unblended cost. "I don't need exact numbers, and I'd rather
+  not count our savings plan etc."
+- **Destination:** Honeycomb dogfood, `devrel-demo` / `aws-cost`.
+- **Timestamps:** Honeycomb accepts any timestamp in the past. More than an
+  hour in the future gets weird.
+- **Split cost allocation:** this is what itemizes EKS cost by pod and
+  namespace. It's set in the higher-level Honeycomb management account
+  (702835727665), which SRE can't get to soon. Jess asked: "Can we try
+  something and see whether it works?"
+
+## Next steps
+
+### 1. Make the Honeycomb board
+
+Jess asked for one. A proposed layout was shown and is waiting for her go-ahead.
+Boards can't be edited after creation, so show her the plan and get a yes
+first. Use the `honeycomb:create-honeycomb-board` skill. The proposal:
+
+- **Text panel:** what the numbers are (AWS's unblended estimates,
+  month-to-date, about 4 updates a day, reset on the 1st), and that AWS's total
+  leaves out Marketplace. Link to `deploy/aws-cost-to-honeycomb.md`.
+- **Two stats, last 7 days, from `metrics`:**
+  - AWS total: MAX of the metric where `Dimensions.ServiceName` doesn't exist.
+  - Marketplace: MAX of the metric where `Dimensions.ServiceName = AWSMarketplace`.
+- **Month to date by service, last 7 days, from `metrics`:** MAX grouped by
+  `Dimensions.ServiceName`, as a line chart with a table.
+- **Daily spend by service, from `aws-billing-backfill`:** a fixed window,
+  Dec 3–17. SUM of `aws.billing.charges_since_last_update` where
+  `aws.billing.is_total = false`, 1-day granularity, grouped by
+  `aws.billing.service`.
+- **Preset filter:** `Dimensions.ServiceName`.
+- **Tags:** `team:devrel`, `topic:aws-cost`.
+
+On every `metrics` query, filter `aws.exporter.arn` ends-with
+`aws-billing-to-honeycomb`. That skips a duplicate set of test points.
+
+### 2. Find out what the AWS Marketplace charge is
+
+It's the biggest line: about $620 month to date, more than EC2. It's also
+invisible in AWS's own total. A guess to check: models other than Amazon's
+own on Bedrock (Claude, for example) are billed through AWS Marketplace, and
+Marketplace jumped on the same days Bedrock did. One way to check:
+
+```bash
+aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2026-12-18 \
+  --granularity MONTHLY --metrics UnblendedCost \
+  --filter '{"Dimensions":{"Key":"SERVICE","Values":["AWS Marketplace"]}}' \
+  --group-by Type=DIMENSION,Key=USAGE_TYPE
+```
+
+If that filter matches nothing, find the service's exact name first with
+`aws ce get-dimension-values --dimension SERVICE`. Each Cost Explorer API call
+costs $0.01.
+
+### 3. Try a CUR 2.0 export from this account
+
+This tests whether split cost allocation data shows up without the management
+account. **Ask Jess before creating it**: it was proposed and not yet approved.
+
+- **Create the export:** use `aws bcm-data-exports create-export` in
+  `us-east-1`.
+  - Table: `COST_AND_USAGE_REPORT`, with
+    `INCLUDE_SPLIT_COST_ALLOCATION_DATA = TRUE`.
+  - Format: Parquet, `OVERWRITE_REPORT`.
+  - Destination: a new bucket, tagged `purpose=aws-cost-to-honeycomb`. Its
+    bucket policy has to let `bcm-data-exports.amazonaws.com` and
+    `billingreports.amazonaws.com` write to it, scoped with `aws:SourceAccount`.
+- **Wait:** the first data arrives within about 24 hours.
+- **What to look for:**
+  - Whether any `split_line_item_*` columns are filled in for EKS.
+  - Whether the export can be created from a member account at all. If AWS
+    refuses, that's the answer, and it goes back to Jess.
+- **Record it:** add every command to `deploy/aws-cost-to-honeycomb.md`.
+
+### 4. Pipeline from the CUR export to Honeycomb
+
+Not designed in detail yet. The shape: an S3 event triggers a Lambda that reads
+the Parquet files and sends one event per line item to the Honeycomb batch API
+(`POST https://api-dogfood.honeycomb.io/1/batch/<dataset>`, header
+`X-Honeycomb-Team`). Questions to settle:
+
+- **Repeated deliveries:** AWS rewrites the whole month's files several times
+  a day, so the same line items keep arriving. Options:
+  - send only the rows that changed;
+  - stamp each event with a delivery ID and query only the latest;
+  - send once a day after the month closes.
+- **Timestamps:** use `line_item_usage_start_date` for each event's timestamp.
+- **Columns:** which ones to keep. CUR 2.0 has hundreds. At least:
+  - service and usage type
+  - resource ID
+  - unblended cost
+  - the split cost allocation columns
+  - resource tags
+- **Hosting:** where the Lambda's code lives. A small directory under
+  `deploy/` with its own README would fit this repo.
+
+### 5. Later: move the hand-made resources into Pulumi
+
+The stream, Firehose, roles, bucket and log group were all made with the CLI.
+The `infra-aws` Pulumi project is where they'd go.
+
+## Gotchas found so far
+
+- **zsh mangles ARNs built from variables.** `$ACCT:role` loses the `:r`.
+  Details are in `deploy/aws-cost-to-honeycomb.md`. Write ARNs out literally.
+- **Metrics always land in the `metrics` dataset.** The dataset name in the
+  Kinesis URL is ignored for metrics. Logs and spans go to a dataset named
+  for their `service.name`.
+- **Don't trust the Honeycomb MCP's `get_dataset_columns` list for
+  `metrics`.** It leaves out most columns (`Dimensions.*`, `cloud.*`,
+  `Namespace`). Query columns by name instead. If a query naming several
+  columns fails with "unknown column", drop just that column and retry: one
+  bad name sinks the whole query. Feedback about this was sent to the MCP
+  team.
+- **AWS's billing total leaves out Marketplace.** Total spend is the sum of
+  the per-service values, not the total plus the services.
+- **The ingest key gets a 401 from `/1/auth` on the US and EU APIs.** It
+  belongs to dogfood (`api-dogfood.honeycomb.io`). The `honeycomb-whoami`
+  skill tries every deployment.
