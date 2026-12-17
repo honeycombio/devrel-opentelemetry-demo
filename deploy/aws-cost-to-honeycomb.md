@@ -134,38 +134,30 @@ mangled several ARNs, and these side effects came and went:
   error, then deleted. `aws-cost-test4` and `aws-cost-test5` briefly used the
   `battleships-dev-firehose-delivery` role, which wasn't changed.
 
-## Why the streamed values have no labels
+## Querying the streamed values
 
-The streamed values reach Honeycomb's `metrics` dataset with no attributes:
-you can't group them by service. A temporary capture stream
-(`aws-billing-capture`, a second Firehose writing to S3 under `capture/`, and
-an inline policy `firehose-put-capture` on `aws-cost-metric-stream`) saved one
-raw payload, and was then deleted along with the captured files.
+Honeycomb keeps every attribute AWS sends. The resource attributes
+(`cloud.account.id`, `cloud.region`, `aws.exporter.arn`) and `Namespace` land
+as columns, and the nested `Dimensions` map is flattened:
 
-What AWS sends (OTLP protobuf, size-delimited records):
+- `Dimensions.ServiceName`: AmazonEC2, AWSMarketplace, and so on. It's empty
+  for the account total.
+- `Dimensions.Currency`: USD.
 
-- Resource attributes `cloud.provider`, `cloud.account.id`, `cloud.region`,
-  `aws.exporter.arn`.
-- On each summary data point: `Namespace`, `MetricName`, and `Dimensions`,
-  a nested map (`kvlistValue`) holding `ServiceName` and `Currency`.
+Month-to-date spend by service: `MAX(amazonaws.com/AWS/Billing/EstimatedCharges)`
+grouped by `Dimensions.ServiceName`, where `aws.exporter.arn` exists.
 
-What Honeycomb keeps:
+**Gotcha: the MCP column list is incomplete.** `get_dataset_columns` on this
+`metrics` dataset lists only a few columns and leaves out `Dimensions.*`,
+`cloud.*` and `Namespace`. Querying a column by name works. Believing the list
+once led to a wrong conclusion that Honeycomb dropped the labels.
 
-- Through `/1/kinesis_events`: no attributes at all.
-- Replaying the same payload to `/v1/metrics`: `MetricName` survives;
-  `Namespace`, `cloud.account.id` and the whole `Dimensions` map don't.
-- A probe sent to `/v1/metrics`: flat string attributes (`ServiceName`,
-  `probe.resource`) survive. A nested map is dropped, not flattened.
-
-So the service name exists only inside a nested map, which Honeycomb drops.
-To get it, something has to flatten `Dimensions` before Honeycomb, or the
-values have to come from somewhere else (`scripts/backfill-aws-billing.py`
-already produces labeled events).
-
-The replay and probe left extra points in `metrics` around 19:28–19:33 UTC
-on the day of the test: a duplicate set of `EstimatedCharges` values
-(the ones with `MetricName`), and the metrics `probe.gauge` and
-`probe.summary`.
+A temporary capture stream once decoded one raw payload to check what AWS
+sends. It was deleted afterwards, along with the captured files. While
+testing, a duplicate set of `EstimatedCharges` points (the rows with
+`MetricName` set and no `aws.exporter.arn`) and probe metrics `probe.gauge`
+and `probe.summary` were sent to `metrics`. Filter on `aws.exporter.arn`
+existing to skip them.
 
 ## Teardown
 
