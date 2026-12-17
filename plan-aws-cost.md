@@ -50,26 +50,25 @@ spending on". Freshness of a day or so is plenty.
 
 ## Next steps
 
-### 1. Make the Honeycomb board
+### 1. Board: done
 
-Jess asked for one. A proposed layout was shown and is waiting for her go-ahead.
-Boards can't be edited after creation, so show her the plan and get a yes
-first. Use the `honeycomb:create-honeycomb-board` skill. The proposal:
+**AWS sandbox cost**:
+https://ui-dogfood.honeycomb.io/devrel-demo/environments/aws-cost/board/rGkb6DSmMnJ
 
-- **Text panel:** what the numbers are (AWS's unblended estimates,
-  month-to-date, about 4 updates a day, reset on the 1st), and that AWS's total
-  leaves out Marketplace. Link to `deploy/aws-cost-to-honeycomb.md`.
-- **Two stats, last 7 days, from `metrics`:**
-  - AWS total: MAX of the metric where `Dimensions.ServiceName` doesn't exist.
-  - Marketplace: MAX of the metric where `Dimensions.ServiceName = AWSMarketplace`.
-- **Month to date by service, last 7 days, from `metrics`:** MAX grouped by
-  `Dimensions.ServiceName`, as a line chart with a table.
-- **Daily spend by service, from `aws-billing-backfill`:** a fixed window,
-  Dec 3–17. SUM of `aws.billing.charges_since_last_update` where
-  `aws.billing.is_total = false`, 1-day granularity, grouped by
-  `aws.billing.service`.
-- **Preset filter:** `Dimensions.ServiceName`.
-- **Tags:** `team:devrel`, `topic:aws-cost`.
+The panels:
+
+- A text panel explaining the numbers.
+- Two stats: AWS's total, and Marketplace.
+- Month-to-date spend by service, from `metrics`, last 7 days.
+- Daily spend by service, from `aws-billing-backfill`, fixed to Dec 3–17.
+- A preset filter on `Dimensions.ServiceName`.
+
+The Honeycomb MCP has `update_board`, so the board can be changed in place.
+The `create-honeycomb-board` skill says there's no update tool; that's out of
+date.
+
+The text panel links to `deploy/aws-cost-to-honeycomb.md` on GitHub `main`.
+That link works only once these commits are pushed.
 
 On every `metrics` query, filter `aws.exporter.arn` ends-with
 `aws-billing-to-honeycomb`. That skips a duplicate set of test points.
