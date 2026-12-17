@@ -27,6 +27,15 @@ The account already had billing alerts turned on, so `AWS/Billing`
 `EstimatedCharges` metrics exist for the total and for each AWS service.
 AWS updates them a few times a day.
 
+**The total leaves out AWS Marketplace.** The per-service metrics add up to
+the `total` metric (dimension `Currency` only) plus `AWSMarketplace`. To get
+all spend, sum the per-service values; don't add `total` to them.
+
+**History:** the metric stream doesn't backfill. `scripts/backfill-aws-billing.py`
+sent the previous 14 days to the dataset `aws-billing-backfill` (same team
+and environment), one event per published data point, with
+`aws.billing.charges_since_last_update` for spend between updates.
+
 ```
 CloudWatch metric stream aws-billing-to-honeycomb (AWS/Billing only, OTel 1.0 format)
   → Firehose aws-billing-to-honeycomb
