@@ -145,7 +145,7 @@ as columns, and the nested `Dimensions` map is flattened:
 - `Dimensions.Currency`: USD.
 
 Month-to-date spend by service: `MAX(amazonaws.com/AWS/Billing/EstimatedCharges)`
-grouped by `Dimensions.ServiceName`, where `aws.exporter.arn` exists.
+grouped by `Dimensions.ServiceName`.
 
 **Gotcha: the MCP column list is incomplete.** `get_dataset_columns` on this
 `metrics` dataset lists only a few columns and leaves out `Dimensions.*`,
@@ -154,10 +154,11 @@ once led to a wrong conclusion that Honeycomb dropped the labels.
 
 A temporary capture stream once decoded one raw payload to check what AWS
 sends. It was deleted afterwards, along with the captured files. While
-testing, a duplicate set of `EstimatedCharges` points (the rows with
-`MetricName` set and no `aws.exporter.arn`) and probe metrics `probe.gauge`
-and `probe.summary` were sent to `metrics`. Filter on `aws.exporter.arn`
-existing to skip them.
+testing, a duplicate set of `EstimatedCharges` points (their
+`aws.exporter.arn` ends in `metric-stream/aws-billing-capture`) and probe
+metrics `probe.gauge` and `probe.summary` were sent to `metrics`. MAX is
+unaffected; for SUM, filter `aws.exporter.arn` ending in
+`aws-billing-to-honeycomb`.
 
 ## Teardown
 
