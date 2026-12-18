@@ -327,6 +327,11 @@ opentelemetry-collector:
       # Defaults are fine for the heterogeneous mix of services here; tune
       # tree_depth/merge_threshold later if templates collide or fragment.
       drain: {}
+      filter/own_namespace:
+        error_mode: ignore
+        metrics:
+          metric:
+            - 'resource.attributes["k8s.namespace.name"] != nil and resource.attributes["k8s.namespace.name"] != "${env:NAMESPACE}"'
       # Drop low-signal flagd feature-flag evaluation spans:
       # client-side `/flagd.evaluation.v1.Service/*` gRPC calls, and the
       # server-side `resolveBoolean` / jsonEvaluator internals inside flagd.
@@ -463,6 +468,7 @@ opentelemetry-collector:
             # produces — that was crash-looping the collector daemonset.
             # awss3 still gets traces and logs below.
           processors:
+            - filter/own_namespace
             - transform/service_names
             - transform/attribution
         logs:

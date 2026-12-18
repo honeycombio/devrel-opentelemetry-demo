@@ -1,0 +1,11 @@
+change_type: bug_fix
+
+component: collector
+
+note: Report only the deployment's own namespace in node and cluster metrics, and enable annotation-based metric discovery on the production daemonset collector.
+
+issues: [65]
+
+subtext: |-
+  Developer copies and other namespaces no longer report into the demo under production service names.
+  The Postgres, Valkey, nginx and httpcheck metrics that the demo chart configures through pod annotations are now collected in production.

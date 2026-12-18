@@ -1,6 +1,9 @@
 mode: daemonset
 
 presets:
+  annotationDiscovery:
+    metrics:
+      enabled: true
   kubeletMetrics:
     enabled: true
   kubernetesAttributes:
@@ -213,6 +216,12 @@ config:
     # Defaults are fine for the heterogeneous mix of services here; tune
     # tree_depth/merge_threshold later if templates collide or fragment.
     drain: {}
+
+    filter/own_namespace:
+      error_mode: ignore
+      metrics:
+        metric:
+          - 'resource.attributes["k8s.namespace.name"] != nil and resource.attributes["k8s.namespace.name"] != "${env:NAMESPACE}"'
 
     filter/json_body_only:
       error_mode: ignore
@@ -496,6 +505,7 @@ config:
           - otlp/metrics-dogfood
           - otlp/metrics-island-of-misfit-toys
         processors:
+          - filter/own_namespace
           - transform/service_names
 
       logs:
