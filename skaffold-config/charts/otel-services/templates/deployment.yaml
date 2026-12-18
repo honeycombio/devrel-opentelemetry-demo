@@ -188,6 +188,8 @@ spec:
             - name: {{ .name }}
               value: {{ .value | quote }}
             {{- end }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: service.version={{ trimSuffix "-auth" .Values.services.auth.image.tag }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://$(OTEL_COLLECTOR_NAME):4317
           volumeMounts:

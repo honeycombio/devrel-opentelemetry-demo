@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: auth
+
+note: Set `service.version` on the auth service from its image tag, so its spans can be tied to the release that produced them. It matches the version sent in the `deployment.finished` event.
+
+issues: [66]
