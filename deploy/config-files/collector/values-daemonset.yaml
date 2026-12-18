@@ -6,7 +6,6 @@ presets:
   kubernetesAttributes:
     enabled: true
     extractAllPodLabels: true
-    extractAllPodAnnotations: true
   logsCollection:
     enabled: true
     includeCollectorLogs: false

@@ -1,0 +1,11 @@
+change_type: bug_fix
+
+component: collector
+
+note: Stop copying every pod annotation onto telemetry, which attached the Postgres monitoring password to all telemetry from astronomy-db.
+
+issues: [64]
+
+subtext: |-
+  The discovery annotation `io.opentelemetry.discovery.metrics/config` carries the password.
+  Pod labels and `resource.opentelemetry.io/*` annotations are still extracted.

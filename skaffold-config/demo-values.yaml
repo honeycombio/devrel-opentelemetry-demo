@@ -119,10 +119,6 @@ opentelemetry-collector:
               - set(attributes["collector.name"], "daemonset-collector")
       k8sattributes:
         extract:
-          annotations:
-            - from: pod
-              key_regex: (.*)
-              tag_name: $$1
           labels:
             - from: pod
               key_regex: (.*)
