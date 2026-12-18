@@ -1,0 +1,25 @@
+name: "[DevRel] Dry-run full build"
+
+on:
+  push:
+    branches:
+      - ci/full-build-dry-run
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build_all_images:
+    uses: ./.github/workflows/component-build-images.yml
+    with:
+      push: false
+      build_all: true
+      version: dry-run
+    secrets: inherit
+
+  build_custom_collector:
+    uses: ./.github/workflows/build-custom-collector.yaml
+    with:
+      push: false
+      version: dry-run
