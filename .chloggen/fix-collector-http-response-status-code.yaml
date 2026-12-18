@@ -1,0 +1,10 @@
+change_type: bug_fix
+
+component: collector
+
+note: Copy the deprecated `http.status_code` span attribute to `http.response.status_code` for Next.js and image-provider spans.
+
+issues: [67]
+
+subtext: |-
+  Next.js and the nginx OpenTelemetry module only emit `http.status_code`. The deprecated attribute is kept.
