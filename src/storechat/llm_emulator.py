@@ -339,20 +339,57 @@ def _refund_agent(messages: list) -> dict:
 # --- Supervisor (Claude Haiku) ------------------------------------------------
 
 
+def _customer_email(messages: list) -> str | None:
+    """The email the customer gave: the chat form's prefix, or one they typed, newest first."""
+    for message in reversed(messages):
+        if message["role"] != "user":
+            continue
+        for text in reversed(_texts(message)):
+            if m := re.search(r"\[Customer email: ([^\]]+)\]", text):
+                return m.group(1)
+            # An email address typed into the message.
+            if m := re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", text):
+                return m.group(0)
+    return None
+
+
 def _supervisor(messages: list) -> dict:
     last = messages[-1]
     tool_results = [b["toolResult"] for b in last["content"] if "toolResult" in b]
-    question_message = next(m for m in reversed(messages) if m["role"] == "user" and _texts(m))
-    prompt = _texts(question_message)[-1]
-    email_match = re.search(r"\[Customer email: ([^\]]+)\]", prompt)
-    email = email_match.group(1) if email_match else None
-    question = re.sub(r"^\[Customer email: [^\]]+\]\n", "", prompt)
+    # Newest first: every customer message so far, with the email prefix removed.
+    asked = [
+        re.sub(r"^\[Customer email: [^\]]+\]\n", "", text)
+        for m in reversed(messages) if m["role"] == "user"
+        for text in reversed(_texts(m))
+    ]
+    question = asked[0]
+    email = _customer_email(messages)
     scenario = _match_scenario(question)
+    # A turn that only answers the assistant's question ("someone@example.com",
+    # "yes") carries on the latest earlier request, as a model reads the whole chat.
+    replies = [t for m in messages if m["role"] == "assistant" for t in _texts(m)]
+    answering = (
+        scenario["id"] == "generic_other"
+        and bool(replies) and "?" in replies[-1]
+        # An email address, or a reply that starts with yes or a synonym.
+        and bool(re.search(r"@|^\W*(yes|yeah|yep|sure|ok(ay)?|correct|please|go ahead)\b", question, re.I))
+    )
+    if answering:
+        for earlier in asked[1:]:
+            if (match := _match_scenario(earlier))["id"] != "generic_other":
+                question, scenario = earlier, match
+                break
+        else:
+            answering = False
 
     if tool_results:
         return {"text": _supervisor_reply(scenario, question, _tool_result_text(tool_results[0]), tool_results[0], email)}
 
-    route = _weighted(scenario["routes"])
+    routes = scenario["routes"]
+    if answering:
+        # The customer already answered the clarifying question, so act on it.
+        routes = {r: w for r, w in routes.items() if r != "reply"} or routes
+    route = _weighted(routes)
     if route == "reply":
         return {"text": random.choice(scenario.get("replies") or _DATA["ask_email"])}
     if not email:
@@ -378,7 +415,7 @@ def _supervisor_reply(scenario: dict, question: str, summary: str, result: dict,
 
     facts = _facts_from_summary(summary)
     facts["apology"] = "I'm sorry to hear the item arrived damaged. " if re.search(r"damaged|broken", question, re.I) else ""
-    topic = scenario["topic"]
+    topic = "refund" if "refund_txn" in facts else scenario["topic"]
     keys = []
     if topic in ("refund", "refund_item") and re.search(r"refund.*(failed|error)", summary, re.I):
         keys.append("refund.failed")
@@ -389,6 +426,8 @@ def _supervisor_reply(scenario: dict, question: str, summary: str, result: dict,
         keys.append(f"{topic}.many")
     if "shipping_status" in facts:
         keys.append(f"{topic}.{facts['shipping_status']}")
+    if "shipping_status" in facts:
+        keys.append(f"status.{facts['shipping_status']}")
     keys += [topic, "status" if "shipping_status" in facts else "items"]
     return _reply(table, keys, facts | {"summary": re.sub(r"\*\*|`|<thinking>.*?</thinking>\s*", "", summary, flags=re.S).strip()})
 
@@ -402,7 +441,7 @@ def _facts_from_summary(summary: str) -> dict:
         facts["tracking_id"] = m.group(1)
     if m := re.search(r"transaction ID\W+(?:is\W+)?(" + _UUID + ")", summary):
         facts["refund_txn"] = m.group(1)
-    if m := re.search(r"failed: (.+?)\.?\n", summary):
+    if m := re.search(r"failed: ([^.\n]+)", summary):
         facts["refund_error"] = m.group(1)
     if m := re.search(r"\b(processing|shipped|in_transit|in transit|delivered)\b", summary, re.I):
         status = m.group(1).lower().replace(" ", "_")
