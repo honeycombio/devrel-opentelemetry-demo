@@ -20,8 +20,23 @@ logging.basicConfig(level=logging.INFO)
 
 load_dotenv()
 
+
+# Workaround for https://github.com/traceloop/openllmetry/issues/4678 and
+# https://github.com/traceloop/openllmetry/issues/4932: the LangChain
+# instrumentation reports invoke_agent on two spans per run and names model
+# calls "<class>.chat" instead of "chat <model>".
+def fix_genai_spans(span):
+    attributes = span._attributes
+    operation = attributes.get("gen_ai.operation.name")
+    if operation == "invoke_agent" and attributes.get("traceloop.span.kind") == "workflow":
+        del attributes["gen_ai.operation.name"]
+    elif operation == "chat" and span.name.endswith(".chat"):
+        span._name = f"chat {attributes.get('gen_ai.request.model', '')}".strip()
+
+
 Traceloop.init(
     app_name=os.getenv("OTEL_SERVICE_NAME", "agent"),
+    span_postprocess_callback=fix_genai_spans,
 )
 
 init_feature_flags()

@@ -1,0 +1,12 @@
+change_type: bug_fix
+
+component: agent
+
+note: Report one `invoke_agent` span per agent run and name model call spans `chat {model}`.
+
+issues: [4502]
+
+subtext: |-
+  The LangChain instrumentation marks both `invoke_agent LangGraph` and its child
+  `LangGraph.workflow` as `invoke_agent`, and names model calls `ChatLLM.chat`.
+  A Traceloop span post-processing callback fixes both before export.
