@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: collector
+note: Match symbolic-go's "-Wl,-rpath <dir>" cgo linker flag as one string in CGO_LDFLAGS_ALLOW so the custom collector builds on Go 1.27.5
+issues: [65]
