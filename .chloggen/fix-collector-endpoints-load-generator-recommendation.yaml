@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: recommendation
+
+note: Send load-generator telemetry to the collector's gRPC port and recommendation telemetry to its HTTP port. Chart 0.42.6 points each at the other port, so neither service's exporter could deliver.
+
+issues: [64]

@@ -43,6 +43,8 @@ components:
       # shared AWS account's Bedrock concurrently.
       - name: AGENT_LOAD_ENABLED
         value: "true"
+      - name: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://$(OTEL_COLLECTOR_NAME):4317
   frontend:
     podAnnotations:
       resource.opentelemetry.io/service.name: api-gateway
@@ -191,6 +193,9 @@ components:
   recommendation:
     podAnnotations:
       resource.opentelemetry.io/service.name: recommendation
+    envOverrides:
+      - name: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://$(OTEL_COLLECTOR_NAME):4318
   shipping:
     podAnnotations:
       resource.opentelemetry.io/service.name: shipping

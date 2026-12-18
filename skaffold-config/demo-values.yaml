@@ -31,6 +31,8 @@ components:
       # value is templated from ./run's --agent-load flag; empty = off.
       - name: AGENT_LOAD_ENABLED
         value: ""
+      - name: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://$(OTEL_COLLECTOR_NAME):4317
   frontend:
     replicas: 1
     envOverrides:
