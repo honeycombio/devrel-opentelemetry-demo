@@ -138,8 +138,6 @@ config:
           - memory_limiter
           - resource/cluster_name
           - batch
-        # The clusterMetrics preset's receivers are repeated because this
-        # chart's merge replaces lists wholesale.
         receivers:
           - otlp
           - prometheus
