@@ -47,10 +47,7 @@ func (a *auth) Login(ctx context.Context, req *pb.LoginRequest) (*pb.LoginRespon
 		attribute.String("demo.auth.email_domain", emailDomain(req.Email)),
 	)
 	if sessionID := baggage.FromContext(ctx).Member("session.id").Value(); sessionID != "" {
-		span.SetAttributes(
-			attribute.String("session.id", sessionID),
-			attribute.String("user.id", sessionID),
-		)
+		span.SetAttributes(attribute.String("session.id", sessionID))
 	}
 
 	user, result, err := a.authenticate(ctx, req, method)

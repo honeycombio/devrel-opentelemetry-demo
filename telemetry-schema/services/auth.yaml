@@ -8,7 +8,7 @@ attribute_groups:
     brief: Auth service attributes
     stability: stable
     attributes:
-      - ref: user.id
+      - ref: session.id
       - ref: demo.company
       - ref: demo.corporate_user.id
       - ref: demo.auth.method
