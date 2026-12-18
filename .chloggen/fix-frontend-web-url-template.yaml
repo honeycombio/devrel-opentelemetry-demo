@@ -1,0 +1,14 @@
+change_type: bug_fix
+
+component: frontend
+
+note: Set `url.path` to the requested path and add `url.template` on browser fetch spans, and stop tracing the flagd `EventStream` request.
+
+issues: [0]
+
+subtext: |-
+  The Honeycomb web SDK set `url.path` to the page path on every span, so fetch spans from
+  different endpoints shared one value. A span processor now sets `url.path` from `url.full`
+  and `url.template` from a short table of route shapes, falling back to the path itself.
+  The page path stays in `page.route`. The flagd `EventStream` fetch stays open for the life
+  of the page, so it is now left out of the fetch instrumentation.

@@ -16,6 +16,7 @@ import { getWebAutoInstrumentations } from '@opentelemetry/auto-instrumentations
 import { ZoneContextManager} from '@opentelemetry/context-zone';
 import { HoneycombWebSDK, WebVitalsInstrumentation } from '@honeycombio/opentelemetry-web';
 import { SessionIdProcessor } from './SessionIdProcessor';
+import { UrlTemplateProcessor } from './UrlTemplateProcessor';
 
 const {
     NEXT_PUBLIC_OTEL_SERVICE_NAME = '',
@@ -51,6 +52,8 @@ const HoneycombFrontendTracer = (sessionId: string) => {
                 '@opentelemetry/instrumentation-fetch': {
                   ...configDefaults,
                     // clearTimingResources: true,
+                    // Regex: matches the flagd EventStream request, a fetch that stays open for the whole page life and would make a span as long as the page
+                    ignoreUrls: [/\/EventStream$/],
                     applyCustomAttributesOnSpan(span) {
                         span.setAttribute('demo.synthetic_request', IS_SYNTHETIC_REQUEST);
                     },
@@ -66,7 +69,7 @@ const HoneycombFrontendTracer = (sessionId: string) => {
             getSessionId: () => sessionId
         },
         // adds the corporate login (demo.company, demo.corporate_user.id) to browser spans
-        spanProcessors: [new SessionIdProcessor()],
+        spanProcessors: [new SessionIdProcessor(), new UrlTemplateProcessor()],
     });
 
     sdk.start();
