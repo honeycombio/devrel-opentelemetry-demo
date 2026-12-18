@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: accounting
+
+note: Turn off the zero-code HttpClient trace instrumentation so each outgoing gRPC call is recorded once, by the gRPC client span, instead of twice.
+
+issues: [64]

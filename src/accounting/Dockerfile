@@ -33,5 +33,6 @@ RUN chown app "/app/instrument.sh"
 USER app
 EXPOSE ${ACCOUNTING_SERVICE_PORT}
 ENV OTEL_DOTNET_AUTO_TRACES_ADDITIONAL_SOURCES=Accounting.Consumer,Accounting.OrderService
+ENV OTEL_DOTNET_AUTO_TRACES_HTTPCLIENT_INSTRUMENTATION_ENABLED=false
 
 ENTRYPOINT ["./instrument.sh", "dotnet", "Accounting.dll"]
