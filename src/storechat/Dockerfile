@@ -20,6 +20,6 @@ COPY src/storechat/ .
 
 EXPOSE 8080
 
-ENV OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental
+ENV OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental,http
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]

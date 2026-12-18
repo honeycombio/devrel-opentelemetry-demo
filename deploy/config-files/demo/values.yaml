@@ -158,6 +158,9 @@ components:
   agent:
     podAnnotations:
       resource.opentelemetry.io/service.name: agent
+    envOverrides:
+      - name: OTEL_SEMCONV_STABILITY_OPT_IN
+        value: http
   cart:
     podAnnotations:
       resource.opentelemetry.io/service.name: cart

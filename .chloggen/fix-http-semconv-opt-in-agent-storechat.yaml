@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: storechat
+
+note: Opt the agent and store-chat services in to the stable HTTP semantic conventions, so their spans carry `http.response.status_code` and `http.request.method` instead of the deprecated `http.status_code` and `http.method`.
+
+issues: [65]
