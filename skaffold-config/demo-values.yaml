@@ -83,7 +83,7 @@ opentelemetry-collector:
         include:
           - /var/log/pods/${env:NAMESPACE}_*/*/*.log
         exclude:
-          - /var/log/pods/${env:NAMESPACE}_*/{frontend,cart,accounting,kafka,shipping,payment,ad,quote,fraud-detection,checkout,product-catalog}/*.log
+          - /var/log/pods/${env:NAMESPACE}_*/{frontend,cart,accounting,kafka,shipping,payment,ad,fraud-detection}/*.log
         operators:
           # The helm logsCollection preset injects the container parser; we
           # need to redeclare it here because providing operators replaces
@@ -169,16 +169,6 @@ opentelemetry-collector:
               - set(severity_text, "WARN") where cache["status_code"] >= 400 and cache["status_code"] < 500
               - set(severity_text, "INFO") where cache["status_code"] < 400
               - set(attributes["demo.telemetry.transform.access_log_severity"], "v4")
-      transform/pino_trace_fields:
-        error_mode: ignore
-        log_statements:
-          - context: log
-            conditions:
-              - attributes["trace_id"] != nil and attributes["trace.trace_id"] == nil
-            statements:
-              - set(attributes["trace.trace_id"], attributes["trace_id"])
-              - set(attributes["trace.parent_id"], attributes["span_id"])
-              - set(attributes["meta.annotation_type"], "span_event")
       # ── GenAI span shaping ──────────────────────────────────────────
       # Strands (storechat) emits GenAI telemetry that
       # needs shaping before it's useful in Honeycomb. Split into three
@@ -330,9 +320,6 @@ opentelemetry-collector:
               - set(cache, ParseJSON(body))
               - flatten(cache, "")
               - merge_maps(attributes, cache, "upsert")
-          - context: log
-            statements:
-              - set(resource.attributes["service.name"], "api-gateway") where resource.attributes["k8s.container.name"] == "frontend"
       # Drain log clustering — derives a template (e.g. "user <*> logged in
       # from <*>") from each log body and writes it to log.record.template.
       # Defaults are fine for the heterogeneous mix of services here; tune
@@ -487,7 +474,6 @@ opentelemetry-collector:
             - transform/parse_json_body
             - transform/service_names
             - transform/access_log_severity
-            - transform/pino_trace_fields
             - transform/attribution
             - drain
         traces:
