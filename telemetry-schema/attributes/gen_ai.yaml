@@ -9,3 +9,11 @@ attributes:
     stability: stable
     examples: ["list_products", "add_to_cart"]
     note: The name of the Astronomy Shop tool invoked by the agent or MCP service
+  - key: demo.gen_ai.emulated
+    type: boolean
+    brief: Whether the LLM work on this span was emulated instead of sent to Bedrock
+    stability: stable
+    note: >-
+      Set to true on store-chat agent and chat spans and on llm-evals eval spans
+      while the llmEmulation flag is on. Emulated chat spans keep the real model
+      IDs, so cost estimates on them describe what Bedrock would have charged.
