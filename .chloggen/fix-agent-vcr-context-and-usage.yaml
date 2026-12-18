@@ -4,8 +4,9 @@ component: agent
 
 note: Trace the agent's tool calls into the shop API and emit token usage under USE_VCR.
 
-issues: [4218, 4476, 4283]
+issues: [4388]
 
 subtext: |-
-  The agent instruments httpx before vcrpy is imported, serializes cassette scopes,
-  keeps non-chat requests out of the cassettes, and replays estimated usage.
+  vcrpy is pointed at the instrumented httpx transport methods, cassette scopes are
+  serialized, non-chat requests stay out of the cassettes, and the cassettes replay
+  estimated usage.
