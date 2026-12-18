@@ -51,6 +51,7 @@ function calculateQuote($jsonObject): float
 return function (App $app) {
     $app->post('/getquote', function (Request $request, Response $response, LoggerInterface $logger) {
         $span = Span::getCurrent();
+        $span->updateName('get quote');
         $span->addEvent('Received get quote request, processing it');
 
         $jsonObject = $request->getParsedBody();
