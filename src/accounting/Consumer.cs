@@ -8,6 +8,7 @@ using Npgsql;
 using Oteldemo;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
+using System.Text;
 
 namespace Accounting;
 
@@ -70,7 +71,7 @@ internal class Consumer : BackgroundService
                             continue;
                         }
 
-                        using var activity = MyActivitySource.StartActivity("order-consumed", ActivityKind.Internal);
+                        using var activity = StartOrderConsumedActivity(consumeResult.Message);
 
                         if (ProcessMessage(consumeResult.Message) == ProcessResult.Processed)
                         {
@@ -134,6 +135,19 @@ internal class Consumer : BackgroundService
         }
     }
 
+    private static Activity? StartOrderConsumedActivity(Message<string, byte[]> message)
+    {
+        ActivityLink[]? links = null;
+        if (message.Headers != null
+            && message.Headers.TryGetLastBytes("traceparent", out var traceparent)
+            && ActivityContext.TryParse(Encoding.UTF8.GetString(traceparent), null, out var producerContext))
+        {
+            links = [new ActivityLink(producerContext)];
+        }
+
+        return MyActivitySource.StartActivity("order-consumed", ActivityKind.Internal, default(ActivityContext), links: links);
+    }
+
     private enum ProcessResult
     {
         Processed,
@@ -153,6 +167,8 @@ internal class Consumer : BackgroundService
             _logger.LogError(ex, "Dropping unparseable Kafka message");
             return ProcessResult.Processed;
         }
+
+        Activity.Current?.SetTag("demo.order.id", order.OrderId);
 
         Log.OrderReceivedMessage(_logger, order);
 

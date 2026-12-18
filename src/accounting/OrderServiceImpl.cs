@@ -69,6 +69,8 @@ internal class OrderServiceImpl : OrderService.OrderServiceBase
 
     public override async Task<OrderDetail> GetOrder(GetOrderRequest request, ServerCallContext context)
     {
+        Activity.Current?.SetTag("demo.order.id", request.OrderId);
+
         using var db = _dbContextFactory.CreateDbContext();
 
         var order = await db.Orders
@@ -110,6 +112,8 @@ internal class OrderServiceImpl : OrderService.OrderServiceBase
 
     public override async Task<RefundOrderResponse> RefundOrder(RefundOrderRequest request, ServerCallContext context)
     {
+        Activity.Current?.SetTag("demo.order.id", request.OrderId);
+
         using var db = _dbContextFactory.CreateDbContext();
 
         var order = await db.Orders

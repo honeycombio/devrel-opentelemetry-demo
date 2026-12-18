@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: accounting, checkout, fraud-detection
+
+note: Record `demo.order.id` on the order publish, consume and order handler spans, and link accounting's `order-consumed` span to the checkout trace that produced the message.
+
+issues: [65]

@@ -902,6 +902,7 @@ func (cs *checkout) sendToPostProcessor(ctx context.Context, result *pb.OrderRes
 	// Inject tracing info into message
 	span := createProducerSpan(ctx, &msg)
 	defer span.End()
+	span.SetAttributes(attribute.String("demo.order.id", result.GetOrderId()))
 
 	// Send message and handle response
 	startTime := time.Now()

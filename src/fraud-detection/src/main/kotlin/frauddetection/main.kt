@@ -12,6 +12,7 @@ import org.apache.kafka.common.serialization.StringDeserializer
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
 import oteldemo.Demo.*
+import io.opentelemetry.api.trace.Span
 import java.time.Duration.ofMillis
 import java.util.*
 import kotlin.system.exitProcess
@@ -90,6 +91,7 @@ fun main() {
                         Thread.sleep(sleepMs.toLong())
                     }
                     val orders = OrderResult.parseFrom(record.value())
+                    Span.current().setAttribute("demo.order.id", orders.orderId)
                     logger.info("Consumed record with orderId: ${orders.orderId}, and updated total count to: $newCount")
                     newCount
                 }
