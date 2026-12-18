@@ -43,6 +43,9 @@ components:
       # shared AWS account's Bedrock concurrently.
       - name: AGENT_LOAD_ENABLED
         value: "true"
+      # The fork's locustfile still uses the gRPC exporters, but chart 0.42.x points it at the HTTP
+      # port. Remove this override in the same change that merges upstream
+      # https://github.com/open-telemetry/opentelemetry-demo/pull/4431 (HTTP exporters) or bumps the chart past 0.42.x.
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
         value: http://$(OTEL_COLLECTOR_NAME):4317
   frontend:
@@ -194,6 +197,8 @@ components:
     podAnnotations:
       resource.opentelemetry.io/service.name: recommendation
     envOverrides:
+      # Chart 0.42.x still renders the endpoint of the Python-era service on port 4317. Chart 0.43.0 fixes
+      # it, so remove this override after the chart bump.
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
         value: http://$(OTEL_COLLECTOR_NAME):4318
   shipping:

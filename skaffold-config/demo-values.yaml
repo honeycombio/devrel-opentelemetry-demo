@@ -31,6 +31,8 @@ components:
       # value is templated from ./run's --agent-load flag; empty = off.
       - name: AGENT_LOAD_ENABLED
         value: ""
+      # Remove with the same change that merges upstream
+      # https://github.com/open-telemetry/opentelemetry-demo/pull/4431 (HTTP exporters) or bumps the chart past 0.42.x.
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
         value: http://$(OTEL_COLLECTOR_NAME):4317
   frontend:
