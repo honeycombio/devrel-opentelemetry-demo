@@ -8,4 +8,6 @@ attribute_groups:
     brief: Fraud detection service attributes
     stability: development
     attributes:
+      - ref: messaging.consumer.group.name
+      - ref: messaging.destination.name
       - ref: demo.order.id
