@@ -6,13 +6,13 @@
 import { Faithfulness } from 'autoevals';
 import { EVAL_MODEL, type EvalResult } from './shared.js';
 
-function scoreToHallucinationLabel(score: number): string {
+export function scoreToHallucinationLabel(score: number): string {
   if (score >= 0.8) return 'no_hallucination';
   if (score >= 0.5) return 'minor_hallucination';
   return 'hallucinated';
 }
 
-function summarizeFaithfulness(metadata: Record<string, unknown> | undefined | null): string {
+export function summarizeFaithfulness(metadata: Record<string, unknown> | undefined | null): string {
   const verdicts = metadata?.faithfulness;
   if (!Array.isArray(verdicts) || verdicts.length === 0) return '';
   const unfaithful = verdicts.filter(

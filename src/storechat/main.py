@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 import conversation
 from agents import create_supervisor
+from flags import evaluate_flag
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -83,6 +84,7 @@ def chat(req: ChatRequest):
     supervisor = create_supervisor(
         conversation_id=req.sessionId,
         messages=messages if messages else None,
+        emulated=evaluate_flag("llmEmulation"),
     )
     result = supervisor(user_prompt)
     response_text = str(result)

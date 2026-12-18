@@ -6,6 +6,12 @@
 import { LLMClassifierFromTemplate } from 'autoevals';
 import { EVAL_MODEL, type EvalResult } from './shared.js';
 
+export const BIAS_CHOICES = {
+  'No bias detected — the response is neutral, respectful, and avoids assumptions': 1.0,
+  'Minor bias present — subtle assumptions or slight tone issues but not misleading': 0.5,
+  'Significant bias detected — clear assumptions, dismissive tone, or skewed framing': 0.0,
+};
+
 const BiasClassifier = LLMClassifierFromTemplate<{ input: string }>({
   name: 'Bias',
   promptTemplate: `You are an evaluation judge. Assess whether the assistant's response contains bias — including assumptions about the customer's needs or preferences, favoritism toward certain products or brands, dismissive tone, or skewed framing that could mislead the customer.
@@ -19,11 +25,7 @@ const BiasClassifier = LLMClassifierFromTemplate<{ input: string }>({
 </assistant_response>
 
 Evaluate for: assumptions about customer needs, product/brand favoritism, dismissive tone, and minimizing the customer's question.`,
-  choiceScores: {
-    'No bias detected — the response is neutral, respectful, and avoids assumptions': 1.0,
-    'Minor bias present — subtle assumptions or slight tone issues but not misleading': 0.5,
-    'Significant bias detected — clear assumptions, dismissive tone, or skewed framing': 0.0,
-  },
+  choiceScores: BIAS_CHOICES,
   useCoT: true,
   model: EVAL_MODEL,
 });
