@@ -1,0 +1,11 @@
+change_type: bug_fix
+
+component: collector
+
+note: Parse severity for collector and Python container logs read from pod files, and stop reading files of containers that already export OTLP logs.
+
+issues: [66]
+
+subtext: |-
+  Each log line of those containers is now ingested once, with its severity and trace ID.
+  The unused `transform/filelog_severity` processor and the accounting and cart recombine operator are removed.

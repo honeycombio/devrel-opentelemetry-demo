@@ -53,27 +53,53 @@ config:
     filelog:
       include:
         - /var/log/pods/${env:NAMESPACE}_*/*/*.log
+      exclude:
+        - /var/log/pods/${env:NAMESPACE}_pod-telemetry-collector-opentelemetry-collector*_*/opentelemetry-collector/*.log
+        - /var/log/pods/${env:NAMESPACE}_*/{frontend,cart,accounting,kafka,shipping,payment,ad,quote,fraud-detection,checkout,product-catalog}/*.log
       operators:
         # The helm logsCollection preset injects the container parser; we
         # need to redeclare it here because providing operators replaces
-        # the preset's chain, then add recombine for accounting.
+        # the preset's chain.
         - id: container-parser
           type: container
           max_log_size: 102400
-        # Microsoft.Extensions.Logging.Console writes the category prefix
-        # (`info: ...`) and each line of the message as separate stdout
-        # lines, which the container parser turns into separate records.
-        # Stitch them back together for our .NET services. The container
-        # parser writes k8s.container.name to *resource* (not log) attributes,
-        # so this predicate must use resource[...] — using attributes[...]
-        # silently never matches, leaving every line as its own record.
+        # The container parser writes k8s.container.name to *resource* (not log)
+        # attributes, so the predicates below must use resource[...]; using
+        # attributes[...] silently never matches.
         - type: recombine
-          if: 'resource["k8s.container.name"] == "accounting" or resource["k8s.container.name"] == "cart"'
+          if: 'resource["k8s.container.name"] == "opentelemetry-collector"'
           combine_field: body
           combine_with: "\n"
-          is_first_entry: 'body matches "^(trce|dbug|info|warn|fail|crit):"'
+          # Matches the RFC 3339 timestamp that starts every zap console line.
+          is_first_entry: 'body matches "^\\d{4}-\\d{2}-\\d{2}T"'
           source_identifier: attributes["log.file.path"]
           max_log_size: 102400
+        - type: regex_parser
+          if: 'resource["k8s.container.name"] == "opentelemetry-collector"'
+          parse_from: body
+          # Captures the level, the second tab-separated field of a collector console line.
+          regex: '^\S+\t(?P<level>[a-z]+)\t'
+          on_error: send_quiet
+          severity:
+            parse_from: attributes.level
+        - type: recombine
+          if: 'resource["k8s.container.name"] in ["agent", "chatbot", "mcp", "store-chat"]'
+          combine_field: body
+          combine_with: "\n"
+          # Matches the level prefix that starts every Python logging record.
+          is_first_entry: 'body matches "^(DEBUG|INFO|WARNING|ERROR|CRITICAL):"'
+          source_identifier: attributes["log.file.path"]
+          max_log_size: 102400
+        - type: regex_parser
+          if: 'resource["k8s.container.name"] in ["agent", "chatbot", "mcp", "store-chat"]'
+          parse_from: body
+          # Captures the level that prefixes a Python logging record.
+          regex: '^(?P<level>DEBUG|INFO|WARNING|ERROR|CRITICAL):'
+          on_error: send_quiet
+          severity:
+            parse_from: attributes.level
+            mapping:
+              fatal: CRITICAL
   processors:
     # Stamps the OTel semconv resource attribute k8s.cluster.name (from the
     # Pulumi stack name via CLUSTER_NAME) onto every log record, covering both
@@ -170,20 +196,6 @@ config:
             - set(severity_text, "WARN") where cache["status_code"] >= 400 and cache["status_code"] < 500
             - set(severity_text, "INFO") where cache["status_code"] < 400
             - set(attributes["demo.telemetry.transform.access_log_severity"], "v4")
-    transform/filelog_severity:
-      error_mode: ignore
-      log_statements:
-        - context: log
-          conditions:
-            - attributes["log.severity"] != nil
-          statements:
-            - set(severity_text, "ERROR") where attributes["log.severity"] == "error"
-            - set(severity_number, 17) where attributes["log.severity"] == "error"
-            - set(severity_text, "WARN") where attributes["log.severity"] == "warn"
-            - set(severity_number, 13) where attributes["log.severity"] == "warn"
-            - set(severity_text, "INFO") where attributes["log.severity"] == "info"
-            - set(severity_number, 9) where attributes["log.severity"] == "info"
-            - set(attributes["collector.transform.filelog_severity"], "v1")
     transform/pino_trace_fields:
       error_mode: ignore
       log_statements:
@@ -508,7 +520,6 @@ config:
           - transform/parse_json_body
           - transform/service_names
           - transform/access_log_severity
-          - transform/filelog_severity
           - transform/pino_trace_fields
           - transform/attribution
           - resource/cluster_name
