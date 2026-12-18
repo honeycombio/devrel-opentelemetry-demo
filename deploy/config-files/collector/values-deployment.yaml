@@ -15,6 +15,16 @@ image:
   repository: "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib"
 config:
   receivers:
+    kafkametrics:
+      brokers:
+        - kafka:9092
+      scrapers:
+        - consumers
+      collection_interval: 30s
+      # Consumer groups: ^(accounting|fraud-detection|llm-evals)$ matches exactly these three group IDs.
+      group_match: ^(accounting|fraud-detection|llm-evals)$
+      # Topics: ^(orders|llm-evals-spans)$ matches the two topics those groups consume.
+      topic_match: ^(orders|llm-evals-spans)$
     # clusterMetrics preset already declares a `prometheus` receiver
     # scraping the collector's own :8888 self-metrics as job
     # `opentelemetry-collector`. The chart merges this `config` block by
@@ -128,6 +138,13 @@ config:
           - memory_limiter
           - resource/cluster_name
           - batch
+        # The clusterMetrics preset's receivers are repeated because this
+        # chart's merge replaces lists wholesale.
+        receivers:
+          - otlp
+          - prometheus
+          - k8s_cluster
+          - kafkametrics
       logs:
         processors:
           - memory_limiter

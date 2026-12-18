@@ -1,0 +1,10 @@
+change_type: enhancement
+
+component: collector
+
+note: Scrape Kafka consumer group lag for the accounting, fraud-detection, and llm-evals groups with the `kafkametrics` receiver in the cluster collector.
+
+issues: [66]
+
+subtext: |-
+  The `kafka.consumer_group.lag` metric is reported per group, topic, and partition for the `orders` and `llm-evals-spans` topics.
