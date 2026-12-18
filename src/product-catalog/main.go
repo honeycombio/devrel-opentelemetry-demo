@@ -11,11 +11,13 @@ package main
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"fmt"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -64,6 +66,52 @@ func init() {
 	logger = otelslog.NewLogger("product-catalog")
 }
 
+// Matches the table that a statement reads from, writes to or locks, such as
+// "catalog.products" in "SELECT ... FROM catalog.products", "INSERT INTO ...",
+// "UPDATE ..." or "LOCK TABLE ...".
+var dbCollectionPattern = regexp.MustCompile(`(?i)\b(?:from|into|update|table)\s+([\w."]+)`)
+
+func parseDBStatement(method otelsql.Method, query string) (operation, collection string) {
+	switch method {
+	case otelsql.MethodConnQuery, otelsql.MethodConnExec, otelsql.MethodStmtQuery, otelsql.MethodStmtExec:
+	default:
+		return "", ""
+	}
+
+	fields := strings.Fields(query)
+	if len(fields) == 0 {
+		return "", ""
+	}
+	if match := dbCollectionPattern.FindStringSubmatch(query); match != nil {
+		collection = match[1]
+	}
+	return strings.ToUpper(fields[0]), collection
+}
+
+func dbSpanName(_ context.Context, method otelsql.Method, query string) string {
+	operation, collection := parseDBStatement(method, query)
+	switch {
+	case operation == "":
+		return string(method)
+	case collection == "":
+		return operation
+	default:
+		return operation + " " + collection
+	}
+}
+
+func dbStatementAttributes(_ context.Context, method otelsql.Method, query string, _ []driver.NamedValue) []attribute.KeyValue {
+	operation, collection := parseDBStatement(method, query)
+	var attrs []attribute.KeyValue
+	if operation != "" {
+		attrs = append(attrs, semconv.DBOperationName(operation))
+	}
+	if collection != "" {
+		attrs = append(attrs, semconv.DBCollectionName(collection))
+	}
+	return attrs
+}
+
 func initDatabase() error {
 	connStr := os.Getenv("DB_CONNECTION_STRING")
 	if connStr == "" {
@@ -78,6 +126,8 @@ func initDatabase() error {
 	db, err = otelsql.Open("postgres", connStr,
 		dbAttrs,
 		otelsql.WithSQLCommenter(true),
+		otelsql.WithSpanNameFormatter(dbSpanName),
+		otelsql.WithAttributesGetter(dbStatementAttributes),
 		otelsql.WithSpanOptions(otelsql.SpanOptions{
 			OmitConnResetSession: true,
 			OmitRows:             true,
