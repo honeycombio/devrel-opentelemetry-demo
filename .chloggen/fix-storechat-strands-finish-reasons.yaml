@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: storechat
+
+note: Require strands-agents 1.70.0 or later, the first release that records `gen_ai.response.finish_reasons` on model call spans, so a call's stop reason is a queryable attribute.
+
+issues: [67]
