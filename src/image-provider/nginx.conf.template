@@ -13,7 +13,7 @@ http {
     otel_trace on;
     otel_trace_context propagate;
     otel_service_name ${OTEL_SERVICE_NAME};
-    otel_span_name image-provider;
+    otel_span_name "$request_method /";
 
 
     include mime.types;
@@ -35,6 +35,7 @@ http {
         gzip_static on;
 
         location /status {
+            otel_span_name "$request_method /status";
             stub_status on;
             access_log  on;
             allow all;
