@@ -9,3 +9,7 @@ attribute_groups:
     stability: stable
     attributes:
       - ref: gen_ai.tool.name
+      - ref: gen_ai.agent.name
+      - ref: gen_ai.conversation.id
+      - ref: session.id
+      - ref: user.id

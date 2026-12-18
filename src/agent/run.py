@@ -9,6 +9,7 @@ import logging
 import os
 
 from dotenv import load_dotenv
+from opentelemetry import baggage
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.instrumentation.openai import OpenAIInstrumentor
@@ -32,11 +33,20 @@ if not OpenAIInstrumentor().is_instrumented_by_opentelemetry:
     OpenAIInstrumentor().instrument()
 
 
+def set_session_attributes(span, scope):
+    for key in ("session.id", "user.id"):
+        value = baggage.get_baggage(key)
+        if value:
+            span.set_attribute(key, str(value))
+
+
 async def start_servers():
     """Run the LangGraph Agent server"""
     tasks = []
     agent = Agent()
-    FastAPIInstrumentor.instrument_app(agent.app)
+    FastAPIInstrumentor.instrument_app(
+        agent.app, server_request_hook=set_session_attributes
+    )
     tasks.append(agent.launch())
     await asyncio.gather(*tasks)
 

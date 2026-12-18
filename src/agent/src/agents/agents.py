@@ -5,14 +5,18 @@
 
 import logging
 import os
+import uuid
 from contextlib import asynccontextmanager
 from typing import Dict, List
 
 import uvicorn
 from fastapi import FastAPI, HTTPException
 from langchain.agents import create_agent
+from langchain.agents.middleware import wrap_tool_call
+from langchain.messages import ToolMessage
 from langchain.tools import tool
 from langchain_mcp_adapters.tools import load_mcp_tools
+from opentelemetry import baggage, context
 from pydantic import BaseModel
 from src.agents.feature_flags import get_int_feature_flag
 from src.agents.llm import ChatLLM
@@ -30,6 +34,22 @@ from src.agents.tools import (
     list_products,
 )
 from traceloop.sdk.decorators import workflow
+from traceloop.sdk.tracing import set_agent_name, set_conversation_id
+
+AGENT_NAME = "astronomy_shop_agent"
+
+
+@wrap_tool_call
+async def report_tool_errors(request, handler):
+    try:
+        return await handler(request)
+    except Exception as e:
+        return ToolMessage(
+            content=f"Error: {e}",
+            name=request.tool_call["name"],
+            tool_call_id=request.tool_call["id"],
+            status="error",
+        )
 
 
 class ChatRequest(BaseModel):
@@ -58,7 +78,13 @@ class Agent:
             await self.mcp_server.cleanup()
 
     async def handle_prompt(self, request: ChatRequest):
-        return await self.run_agent(request.message, request.history)
+        conversation_id = baggage.get_baggage("session.id") or str(uuid.uuid4())
+        tokens = [set_conversation_id(str(conversation_id)), set_agent_name(AGENT_NAME)]
+        try:
+            return await self.run_agent(request.message, request.history)
+        finally:
+            for token in reversed(tokens):
+                context.detach(token)
 
     async def get_tool_list(self):
         mcp_enabled = os.getenv("MCP_ENABLED", "False") == "True"
@@ -95,6 +121,8 @@ class Agent:
             model,
             tools=tools,
             system_prompt=system_prompt,
+            middleware=[report_tool_errors],
+            name=AGENT_NAME,
         )
         try:
             messages = list(history) if history is not None else []

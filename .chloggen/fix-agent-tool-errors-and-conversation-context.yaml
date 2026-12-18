@@ -1,0 +1,13 @@
+change_type: bug_fix
+
+component: agent
+
+note: Report failed tool calls as errors and tag agent telemetry with a conversation ID, an agent name, and the caller's session and user IDs.
+
+issues: [4502]
+
+subtext: |-
+  Tools raise instead of returning an error string, and a `wrap_tool_call` middleware turns the
+  exception into an error `ToolMessage` so the model still sees it. `gen_ai.conversation.id`
+  comes from the `session.id` baggage entry, or a new UUID per request. `session.id` and
+  `user.id` baggage entries are copied onto the `POST /prompt` span.

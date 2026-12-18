@@ -149,6 +149,16 @@ The `run_agent` method is decorated as a Traceloop workflow named:
 astronomy_shop_agent_workflow
 ```
 
+The agent is created with the name `astronomy_shop_agent`, so the LangGraph
+`invoke_agent` span reports `gen_ai.agent.name=astronomy_shop_agent`.
+
+Each request to `/prompt` also sets `gen_ai.conversation.id` on the spans of
+the run. It is the `session.id` baggage entry when the caller sends one, and a
+new UUID otherwise. The `session.id` and `user.id` baggage entries are copied
+onto the `POST /prompt` server span. A tool that fails raises, so its
+`execute_tool` span has an error status, and the agent passes the error text
+back to the model as a tool message with status `error`.
+
 In Docker Compose, telemetry is sent to the local OpenTelemetry Collector and
  the service name is set to `agent`.
 

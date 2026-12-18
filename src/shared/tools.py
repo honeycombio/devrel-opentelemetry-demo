@@ -8,6 +8,7 @@ import json
 import os
 
 import httpx
+from langchain.tools import ToolException
 from opentelemetry import metrics
 from opentelemetry.semconv._incubating.attributes.gen_ai_attributes import (
     GEN_AI_TOOL_NAME,
@@ -41,13 +42,10 @@ async def get_ads(category: str):
     Eg : category: `telescopes` or `travel`"""
     url = f"http://{BASE_URL}/api/data"
     params = {"contextKeys": category}
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.get(url, params=params)
-            res.raise_for_status()
-            return res.json()
-    except Exception as e:
-        return f"Error fetching ads: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.get(url, params=params)
+        res.raise_for_status()
+        return res.json()
 
 
 @count_tool_call
@@ -61,26 +59,20 @@ async def add_to_cart(user_id: str, product_id: str, quantity: int = 1):
         },
         "userId": user_id,
     }
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.post(url, json=data)
-            res.raise_for_status()
-            return res.json()
-    except Exception as e:
-        return f"Error while adding product to cart: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.post(url, json=data)
+        res.raise_for_status()
+        return res.json()
 
 
 @count_tool_call
 async def get_cart(user_id: str):
     """Retrieve the current contents of a user's cart."""
     url = f"http://{BASE_URL}/api/cart"
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.get(url, params={"user_id": user_id})
-            res.raise_for_status()
-            return res.json()
-    except Exception as e:
-        return f"Error while fetching cart: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.get(url, params={"user_id": user_id})
+        res.raise_for_status()
+        return res.json()
 
 
 @count_tool_call
@@ -88,41 +80,32 @@ async def empty_cart(user_id: str):
     """Empty the shopping cart for a user."""
     url = f"http://{BASE_URL}/api/cart"
     payload = {"userId": user_id}
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.request("DELETE", url, json=payload)
-            res.raise_for_status()
-            if res.status_code == 204 or not res.content:
-                return {"status": "success", "message": f"Cart emptied for user {user_id}"}
-            return res.json()
-    except Exception as e:
-        return f"Error while emptying cart: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.request("DELETE", url, json=payload)
+        res.raise_for_status()
+        if res.status_code == 204 or not res.content:
+            return {"status": "success", "message": f"Cart emptied for user {user_id}"}
+        return res.json()
 
 
 @count_tool_call
 async def list_products():
     """List all products available in the Astronomy Shop."""
     url = f"http://{BASE_URL}/api/products"
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.get(url)
-            res.raise_for_status()
-            return res.json()
-    except Exception as e:
-        return f"Error while fetching product list: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.get(url)
+        res.raise_for_status()
+        return res.json()
 
 
 @count_tool_call
 async def get_product(product_id: str):
     """Get detailed information about a product using its ID."""
     url = f"http://{BASE_URL}/api/products/{product_id}"
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.get(url)
-            res.raise_for_status()
-            return res.json()
-    except Exception as e:
-        return f"Error while fetching product {product_id}: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.get(url)
+        res.raise_for_status()
+        return res.json()
 
 
 @count_tool_call
@@ -133,34 +116,28 @@ async def checkout(checkout_person):
     CreditCardInfo is {string creditCardNumber, int32 creditCardCvv, int32 creditCardExpirationYear, int32 creditCardExpirationMonth}
     """
     url = f"http://{BASE_URL}/api/checkout"
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.post(url, json=checkout_person)
-            if not res.is_success:
-                body = res.text.strip() or "<empty body>"
-                user_id = checkout_person.get("userId", "<unknown>")
-                return (
-                    f"Checkout failed with HTTP {res.status_code} for user "
-                    f"{user_id}: {body}. "
-                    "Note: the user's cart must contain at least one item before "
-                    "calling checkout; call add_to_cart first."
-                )
-            return res.json()
-    except Exception as e:
-        return f"Error while performing checkout: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.post(url, json=checkout_person)
+        if not res.is_success:
+            body = res.text.strip() or "<empty body>"
+            user_id = checkout_person.get("userId", "<unknown>")
+            raise ToolException(
+                f"Checkout failed with HTTP {res.status_code} for user "
+                f"{user_id}: {body}. "
+                "Note: the user's cart must contain at least one item before "
+                "calling checkout; call add_to_cart first."
+            )
+        return res.json()
 
 
 @count_tool_call
 async def get_supported_currencies():
     """List supported currencies in Astronomy Shop."""
     url = f"http://{BASE_URL}/api/currency"
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.get(url)
-            res.raise_for_status()
-            return res.json()
-    except Exception as e:
-        return f"Error while fetching currency list: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.get(url)
+        res.raise_for_status()
+        return res.json()
 
 
 @count_tool_call
@@ -168,13 +145,10 @@ async def get_recommendations(product_id: str):
     """Get product recommendations for a user."""
     url = f"http://{BASE_URL}/api/recommendations"
     params = {"productIds": product_id}
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.get(url, params=params)
-            res.raise_for_status()
-            return res.json()
-    except Exception as e:
-        return f"Error fetching recommendations: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.get(url, params=params)
+        res.raise_for_status()
+        return res.json()
 
 
 @count_tool_call
@@ -192,11 +166,11 @@ async def get_shipping_quote(items, currency_code, address):
     normalised_items = []
     for it in items:
         if not isinstance(it, dict):
-            return f"Error fetching shipping quote: invalid item {it!r}"
+            raise ToolException(f"Error fetching shipping quote: invalid item {it!r}")
         product_id = it.get("productId") or it.get("product_id")
         quantity = it.get("quantity", 1)
         if not product_id:
-            return "Error fetching shipping quote: each item must include productId"
+            raise ToolException("Error fetching shipping quote: each item must include productId")
         normalised_items.append({"productId": product_id, "quantity": quantity})
 
     params = {
@@ -204,12 +178,9 @@ async def get_shipping_quote(items, currency_code, address):
         "currencyCode": currency_code,
         "address": json.dumps(address),
     }
-    try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            res = await client.get(url, params=params)
-            if not res.is_success:
-                body = res.text.strip() or "<empty body>"
-                return f"Shipping quote failed with HTTP {res.status_code}: {body}. "
-            return res.json()
-    except Exception as e:
-        return f"Error fetching shipping quote: {e}"
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        res = await client.get(url, params=params)
+        if not res.is_success:
+            body = res.text.strip() or "<empty body>"
+            raise ToolException(f"Shipping quote failed with HTTP {res.status_code}: {body}. ")
+        return res.json()
