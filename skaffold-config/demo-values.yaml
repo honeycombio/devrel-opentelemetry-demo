@@ -285,8 +285,6 @@ opentelemetry-collector:
               # Drops the legacy names mapped above.
               - delete_matching_keys(attributes, "^(http\\.(method|status_code|url|protocol)|user_agent|peer\\.address|request_size|response_size|retry\\.count)$")
 
-      # Next.js and the nginx OpenTelemetry module only emit the deprecated http.status_code
-      # and have no option to emit http.response.status_code.
       transform/legacy_http_status_code:
         error_mode: ignore
         trace_statements:
