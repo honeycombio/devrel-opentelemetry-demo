@@ -61,8 +61,10 @@ func (p *roundRobinProducer) Errors() <-chan *sarama.ProducerError      { return
 func TestSendToPostProcessorRecordsPartitionFromAck(t *testing.T) {
 	recorder := tracetest.NewSpanRecorder()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	oldLogger, oldTracer := logger, tracer
 	tracer = tp.Tracer("test")
 	logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	t.Cleanup(func() { logger, tracer = oldLogger, oldTracer })
 
 	cs := &checkout{KafkaProducerClient: newRoundRobinProducer(3)}
 	for range 3 {
