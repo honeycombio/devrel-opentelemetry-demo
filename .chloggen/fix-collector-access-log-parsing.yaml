@@ -1,0 +1,11 @@
+change_type: bug_fix
+
+component: collector
+
+note: Parse the Envoy access log body in the Collector to set the HTTP method, status code, response size, duration, and severity on access log records.
+
+issues: [64]
+
+subtext: |-
+  The access log attributes in Envoy do not include these values, so they were only in the message text.
+  The duration is recorded as `demo.proxy.duration_ms`, which is now in the telemetry schema.

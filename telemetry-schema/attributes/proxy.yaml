@@ -1,0 +1,12 @@
+# Copyright The OpenTelemetry Authors
+# SPDX-License-Identifier: Apache-2.0
+
+file_format: definition/2
+attributes:
+  - key: demo.proxy.duration_ms
+    type: int
+    brief: Total duration of a request handled by the frontend proxy, in milliseconds
+    stability: stable
+    note: >
+      Parsed from the Envoy access log line by the Collector, because the access log attributes do not carry it.
+    examples: [5, 1002]

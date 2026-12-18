@@ -1,0 +1,14 @@
+# Copyright The OpenTelemetry Authors
+# SPDX-License-Identifier: Apache-2.0
+
+file_format: definition/2
+attribute_groups:
+  - id: service.access_logs
+    visibility: public
+    brief: Envoy access log attributes added by the Collector
+    stability: stable
+    attributes:
+      - ref: http.request.method
+      - ref: http.response.status_code
+      - ref: http.response.body.size
+      - ref: demo.proxy.duration_ms
