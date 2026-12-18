@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: payment
+note: Bump the build image to node 26.15.0 and the distroless runtime to nodejs26 (Node 26.15.1) for the December 2026 Node.js security releases
+issues: []

@@ -1,4 +1,4 @@
-FROM docker.io/library/node:22-slim AS builder
+FROM docker.io/library/node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS builder
 
 WORKDIR /usr/src/app/
 
@@ -14,7 +14,7 @@ RUN npx tsc
 
 # -----------------------------------------------------------------------------
 
-FROM docker.io/library/node:22-slim AS deps
+FROM docker.io/library/node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS deps
 
 WORKDIR /usr/src/app/
 
@@ -25,7 +25,7 @@ RUN npm ci --omit=dev
 
 # -----------------------------------------------------------------------------
 
-FROM gcr.io/distroless/nodejs22-debian12:nonroot
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
 
 WORKDIR /usr/src/app/
 
