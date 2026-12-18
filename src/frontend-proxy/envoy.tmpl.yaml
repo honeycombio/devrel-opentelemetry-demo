@@ -16,6 +16,9 @@ static_resources:
                 stat_prefix: ingress_http
                 tracing:
                   spawn_upstream_span: true
+                  custom_tags:
+                    - tag: http.route
+                      value: "%ROUTE_NAME%"
                   provider:
                     name: envoy.tracers.opentelemetry
                     typed_config:
@@ -36,67 +39,109 @@ static_resources:
                       domains:
                         - "*"
                       routes:
-                        - match: { path: "/loadgen" }
+                        - name: "/loadgen"
+                          match: { path: "/loadgen" }
                           redirect: { path_redirect: "/loadgen/" }
-                        - match: { prefix: "/loadgen/" }
+                        - name: "/loadgen/*"
+                          match: { prefix: "/loadgen/" }
                           route: { cluster: loadgen, prefix_rewrite: "/" }
-                        - match: { prefix: "/otlp-http/" }
+                        - name: "/otlp-http/*"
+                          match: { prefix: "/otlp-http/" }
                           route:
                             {
                               cluster: opentelemetry_collector_http,
                               prefix_rewrite: "/",
                             }
-                        - match: { path: "/jaeger" }
+                        - name: "/jaeger"
+                          match: { path: "/jaeger" }
                           redirect: { path_redirect: "/jaeger/" }
-                        - match: { prefix: "/jaeger/" }
+                        - name: "/jaeger/*"
+                          match: { prefix: "/jaeger/" }
                           route: { cluster: jaeger }
-                        - match: { path: "/grafana" }
+                        - name: "/grafana"
+                          match: { path: "/grafana" }
                           redirect: { path_redirect: "/grafana/" }
-                        - match: { prefix: "/grafana/" }
+                        - name: "/grafana/*"
+                          match: { prefix: "/grafana/" }
                           route: { cluster: grafana }
-                        - match: { path: "/opamp" }
+                        - name: "/opamp"
+                          match: { path: "/opamp" }
                           redirect: { path_redirect: "/opamp/" }
-                        - match: { prefix: "/opamp/" }
+                        - name: "/opamp/*"
+                          match: { prefix: "/opamp/" }
                           route: { cluster: opamp, prefix_rewrite: "/" }
-                        - match: { path: "/telemetry" }
+                        - name: "/telemetry"
+                          match: { path: "/telemetry" }
                           redirect: { path_redirect: "/telemetry/" }
-                        - match: { prefix: "/telemetry/" }
+                        - name: "/telemetry/*"
+                          match: { prefix: "/telemetry/" }
                           route:
                             { cluster: telemetry-docs, prefix_rewrite: "/" }
-                        - match: { prefix: "/images/" }
+                        - name: "/images/*"
+                          match: { prefix: "/images/" }
                           route:
                             { cluster: image-provider, prefix_rewrite: "/" }
-                        - match: { prefix: "/flagservice/" }
+                        - name: "/flagservice/*"
+                          match: { prefix: "/flagservice/" }
                           route:
                             {
                               cluster: flagservice,
                               prefix_rewrite: "/",
                               timeout: 0s,
                             }
-                        - match: { prefix: "/feature" }
+                        - name: "/feature*"
+                          match: { prefix: "/feature" }
                           route:
                             cluster: flagd-ui
                             prefix_rewrite: "/"
                             upgrade_configs:
                               - upgrade_type: websocket
-                        - match: { path: "/profiles" }
+                        - name: "/profiles"
+                          match: { path: "/profiles" }
                           redirect: { path_redirect: "/profiles/" }
-                        - match: { prefix: "/profiles/" }
+                        - name: "/profiles/*"
+                          match: { prefix: "/profiles/" }
                           route: { cluster: profiles }
-                        - match: { path: "/chatbot" }
+                        - name: "/chatbot"
+                          match: { path: "/chatbot" }
                           redirect: { path_redirect: "/chatbot/" }
-                        - match: { prefix: "/chatbot/" }
+                        - name: "/chatbot/*"
+                          match: { prefix: "/chatbot/" }
                           route:
                             cluster: chatbot
                             prefix_rewrite: "/"
                             timeout: 0s
                             upgrade_configs:
                               - upgrade_type: websocket
-                        - match: { prefix: "/store-chat/" }
+                        - name: "/store-chat/*"
+                          match: { prefix: "/store-chat/" }
                           route: { cluster: store-chat, prefix_rewrite: "/", timeout: 0s }
-                        - match: { path: "/store-chat" }
+                        - name: "/store-chat"
+                          match: { path: "/store-chat" }
                           redirect: { path_redirect: "/store-chat/" }
-                        - match: { prefix: "/" }  # Default/catch-all route - keep last since prefix:"/" matches everything
+                        - { name: "/api/cart", match: { path: "/api/cart" }, route: { cluster: api-gateway } }
+                        - { name: "/api/checkout", match: { path: "/api/checkout" }, route: { cluster: api-gateway } }
+                        - { name: "/api/currency", match: { path: "/api/currency" }, route: { cluster: api-gateway } }
+                        - { name: "/api/data", match: { path: "/api/data" }, route: { cluster: api-gateway } }
+                        - { name: "/api/login", match: { path: "/api/login" }, route: { cluster: api-gateway } }
+                        - { name: "/api/orders", match: { path: "/api/orders" }, route: { cluster: api-gateway } }
+                        - { name: "/api/products", match: { path: "/api/products" }, route: { cluster: api-gateway } }
+                        - { name: "/api/recommendations", match: { path: "/api/recommendations" }, route: { cluster: api-gateway } }
+                        - { name: "/api/shipping", match: { path: "/api/shipping" }, route: { cluster: api-gateway } }
+                        # RE2 full match of a path with one segment after /api/products/
+                        - name: "/api/products/{productId}"
+                          match: { safe_regex: { regex: "/api/products/[^/]+" } }
+                          route: { cluster: api-gateway }
+                        # RE2 full match of a path with one segment after /api/orders/
+                        - name: "/api/orders/{orderId}"
+                          match: { safe_regex: { regex: "/api/orders/[^/]+" } }
+                          route: { cluster: api-gateway }
+                        # RE2 full match of /api/orders/ plus one segment plus /refund
+                        - name: "/api/orders/{orderId}/refund"
+                          match: { safe_regex: { regex: "/api/orders/[^/]+/refund" } }
+                          route: { cluster: api-gateway }
+                        - name: "/*"
+                          match: { prefix: "/" }  # Default/catch-all route - keep last since prefix:"/" matches everything
                           route: { cluster: api-gateway }
                 http_filters:
                   - name: envoy.filters.http.fault

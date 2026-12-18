@@ -1,0 +1,13 @@
+change_type: bug_fix
+
+component: frontend-proxy
+
+note: Name every Envoy route and add the route name as `http.route` on the `ingress` spans, so proxy spans and the access log `url.template` carry the matched route template.
+
+issues: [0]
+
+subtext: |-
+  Routes had no `name`, so `%ROUTE_NAME%` was always empty. The shop's API routes now
+  have explicit names, with regex routes for `/api/products/{productId}`,
+  `/api/orders/{orderId}` and `/api/orders/{orderId}/refund` so product and order IDs
+  do not split one endpoint into many.
