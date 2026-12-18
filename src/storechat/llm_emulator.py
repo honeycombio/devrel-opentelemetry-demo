@@ -46,11 +46,39 @@ def _converse_stream(role: str, *, modelId: str, messages: list, system: list | 
     turn = _ROLES[role](messages)
     calibration = _CALIBRATION[role]
     step = calibration["tool" if turn.get("tool") else "final"]
+    answers_tool_result = any("toolResult" in b for b in messages[-1]["content"])
+    if "output_tokens" in step and (turn.get("tool") or answers_tool_result):
+        own_tokens = _output_tokens(turn, calibration["tool_call_tokens"])
+        _vary_length(role, turn, calibration["tool_call_tokens"], min(_sample(step["output_tokens"]), 4 * own_tokens))
 
     usage = _usage(role, messages, turn, modelId)
-    ttft = _sample_ms(step["ttft_ms"])
-    generation = usage["outputTokens"] * step["ms_per_output_token"]
-    return {"stream": _events(turn, usage, ttft, generation)}
+    prompt_tokens = usage["inputTokens"] + usage.get("cacheReadInputTokens", 0) + usage.get("cacheWriteInputTokens", 0)
+    ttft = _sample(step["ttft_ms"]) + calibration["ttft_ms_per_1k_prompt_tokens"] * (
+        prompt_tokens - calibration["typical_prompt_tokens"]
+    ) / 1000
+    if random.random() < _DATA["slow_start"]["probability"]:
+        ttft *= _sample(_DATA["slow_start"]["multiplier"])
+    generation = usage["outputTokens"] * _sample(step["ms_per_output_token"])
+    return {"stream": _events(turn, usage, max(ttft, 50), generation)}
+
+
+def _vary_length(role: str, turn: dict, tool_call_tokens: int, target_tokens: float) -> None:
+    """Pad a turn toward a sampled length, since the same question gets short or long answers."""
+    pool = _DATA["elaborations"]["preamble" if turn.get("tool") else role]
+    text = turn.get("text") or ""
+    closing = ""
+    if not turn.get("tool"):
+        # Splits off a closing question, the last sentence ending in "?", so padding goes before it.
+        match = re.match(r"(.*[.!])\s+([^.!?\n]*\?)\s*$", text, re.DOTALL)
+        if match:
+            text, closing = match.groups()
+    extras = random.sample(pool, len(pool))
+    while extras and _output_tokens({**turn, "text": f"{text} {closing}"}, tool_call_tokens) < target_tokens:
+        text = f"{text}\n\n{extras.pop()}" if text and not turn.get("tool") else f"{text} {extras.pop()}".strip()
+    if closing:
+        text = f"{text}\n\n{closing}"
+    if text:
+        turn["text"] = text
 
 
 def _events(turn: dict, usage: dict, ttft_ms: float, generation_ms: float):
@@ -119,11 +147,16 @@ def _output_tokens(turn: dict, tool_call_tokens: int) -> int:
     return max(1, round(tokens))
 
 
-def _sample_ms(percentiles: list) -> float:
-    """Draw from a log-normal distribution with the observed p10, p50 and p90."""
+def _sample(percentiles: list) -> float:
+    """Draw from a log-normal distribution with the observed P10, P50 and P90.
+
+    The upper and lower halves get their own spread, because real distributions
+    are skewed: supervisor replies run from 52 to 311 tokens around a median of 98.
+    """
     p10, p50, p90 = percentiles
-    sigma = (math.log(p90) - math.log(p10)) / (2 * 1.2816)
-    return random.lognormvariate(math.log(p50), sigma)
+    z = random.gauss(0, 1)
+    spread = (math.log(p90) - math.log(p50) if z > 0 else math.log(p50) - math.log(p10)) / 1.2816
+    return math.exp(math.log(p50) + spread * z)
 
 
 # --- Conversation helpers -----------------------------------------------------
