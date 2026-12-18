@@ -1,0 +1,11 @@
+change_type: enhancement
+
+component: collector
+
+note: Limit Kubernetes events to the demo namespace and set `service.name` on Pod events from the pod name.
+
+issues: [65]
+
+subtext: |-
+  The service name is the Deployment name taken from the pod name, with `frontend` renamed to `api-gateway`.
+  Pods without a ReplicaSet hash in their name, such as StatefulSet pods, get no service name.
