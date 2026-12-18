@@ -121,7 +121,8 @@ const ApiGateway = new Proxy(Apis(), {
       const baggage = propagation.getActiveBaggage() || propagation.createBaggage();
       let newBaggage = baggage
         .setEntry(AttributeNames.SESSION_ID, { value: userId })
-        .setEntry(AttributeNames.ENDUSER_ID, { value: userId });
+        .setEntry(AttributeNames.ENDUSER_ID, { value: userId })
+        .setEntry(AttributeNames.USER_ID, { value: userId });
       const { corporateUserId, company } = SessionGateway.getSession();
       if (corporateUserId && company) {
         newBaggage = newBaggage

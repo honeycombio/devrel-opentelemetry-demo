@@ -20,6 +20,7 @@
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/auto-instrumentations-node": "0.82.0",
     "@opentelemetry/auto-instrumentations-web": "0.69.0",
+    "@opentelemetry/baggage-span-processor": "0.6.1",
     "@opentelemetry/context-zone": "3.0.0",
     "@opentelemetry/core": "3.0.0",
     "@opentelemetry/exporter-logs-otlp-grpc": "0.300.0",

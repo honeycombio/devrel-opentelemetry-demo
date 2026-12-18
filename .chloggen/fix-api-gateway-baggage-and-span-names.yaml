@@ -1,0 +1,14 @@
+change_type: bug_fix
+
+component: frontend
+
+note: Copy the browser's user and session baggage onto every `api-gateway` span, and name its HTTP server spans after the route (`GET /api/cart`) instead of the method alone.
+
+issues: [0]
+
+subtext: |-
+  A `BaggageSpanProcessor` copies `session.id`, `enduser.id`, `user.id`,
+  `demo.corporate_user.id` and `demo.company` from the incoming baggage onto each span, so the
+  server span and its client spans carry the shopper. The browser now also sends `user.id`
+  in its baggage. A small span processor renames the `@opentelemetry/instrumentation-http` server
+  span once Next.js has set `http.route` on it.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { NextApiHandler } from 'next';
-import {context, Exception, propagation, Span, SpanStatusCode, trace} from '@opentelemetry/api';
+import {context, Exception, Span, SpanStatusCode, trace} from '@opentelemetry/api';
 import {
   ATTR_HTTP_REQUEST_METHOD,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
@@ -15,13 +15,6 @@ const InstrumentationMiddleware = (handler: NextApiHandler): NextApiHandler => {
   return async (request, response) => {
     const span = trace.getSpan(context.active()) as Span;
     const urlPath = request.url?.split('?', 1)[0];
-
-    // The browser sends the corporate login as baggage; put it on the server span too.
-    const baggage = propagation.getActiveBaggage();
-    for (const key of ['demo.corporate_user.id', 'demo.company']) {
-      const value = baggage?.getEntry(key)?.value;
-      if (value) span?.setAttribute(key, value);
-    }
 
     let httpStatus = 200;
     try {
