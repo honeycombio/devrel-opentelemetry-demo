@@ -5,29 +5,74 @@
     "order_status_agent": "arn:aws:bedrock:eu-west-1:657166037864:inference-profile/eu.amazon.nova-2-lite-v1:0",
     "refund_agent": "arn:aws:bedrock:eu-west-1:657166037864:inference-profile/eu.amazon.nova-micro-v1:0"
   },
+  "variability_source": "Percentiles below are P10, P50, P90 from 8,859 prod store-chat Bedrock calls, 2026-12-17 21:00 to 2026-12-18 21:00 UTC. Prod showed no throttling. Time to first token rose about 15 ms per 1,000 prompt tokens, and about 1% of calls were 1.5 to 4 times slower to start.",
+  "slow_start": {"probability": 0.012, "multiplier": [1.4, 2.0, 3.8]},
   "calibration": {
     "supervisor": {
       "input_base": 330,
       "input_per_char": 0.38,
       "cached_prefix_tokens": 5016,
       "tool_call_tokens": 75,
-      "tool": {"ttft_ms": [406, 470, 547], "ms_per_output_token": 2.7},
-      "final": {"ttft_ms": [390, 426, 484], "ms_per_output_token": 6.1}
+      "ttft_ms_per_1k_prompt_tokens": 15,
+      "typical_prompt_tokens": 5400,
+      "tool": {"ttft_ms": [444, 561, 735], "ms_per_output_token": [2.3, 3.2, 4.6], "output_tokens": [98, 114, 161]},
+      "final": {"ttft_ms": [404, 492, 701], "ms_per_output_token": [4.66, 7.2, 8.72], "output_tokens": [52, 98, 311]}
     },
     "order_status_agent": {
       "input_base": 1148,
       "input_per_char": 0.41,
       "tool_call_tokens": 30,
-      "tool": {"ttft_ms": [421, 470, 559], "ms_per_output_token": 0.05},
-      "final": {"ttft_ms": [326, 363, 448], "ms_per_output_token": 3.6}
+      "ttft_ms_per_1k_prompt_tokens": 15,
+      "typical_prompt_tokens": 1700,
+      "tool": {"ttft_ms": [422, 470, 618], "ms_per_output_token": [0.03, 0.05, 0.4]},
+      "final": {"ttft_ms": [321, 353, 452], "ms_per_output_token": [2.97, 4.09, 5.1], "output_tokens": [49, 75, 155]}
     },
     "refund_agent": {
       "input_base": 625,
       "input_per_char": 0.44,
       "tool_call_tokens": 110,
-      "tool": {"ttft_ms": [262, 279, 310], "ms_per_output_token": 3.4},
-      "final": {"ttft_ms": [260, 294, 318], "ms_per_output_token": 3.4}
+      "ttft_ms_per_1k_prompt_tokens": 15,
+      "typical_prompt_tokens": 1400,
+      "tool": {"ttft_ms": [264, 279, 305], "ms_per_output_token": [2.9, 3.4, 4.0]},
+      "final": {"ttft_ms": [255, 280, 304], "ms_per_output_token": [3.3, 3.42, 3.78], "output_tokens": [117, 160, 428]}
     }
+  },
+  "elaborations": {
+    "supervisor": [
+      "Tracking details usually appear within 24–48 hours of the order being handed to the carrier.",
+      "If the carrier shows a delivery date that has passed without the package arriving, let me know and I'll look into it.",
+      "Card refunds typically take 3–5 business days to appear, PayPal usually within 24 hours, and bank transfers 5–10 business days.",
+      "You can follow the package on the carrier's site with the tracking ID once it has been scanned.",
+      "If anything arrives damaged or isn't what you expected, I can process a refund for you from here.",
+      "Orders usually move from processing to dispatched within a few hours of being picked at the warehouse.",
+      "If you need help with anything outside order status and refunds, support@telescopeshop.example can take it from there.",
+      "Your order confirmation email has the full receipt, including each item and the shipping address.",
+      "Estimated delivery dates become more reliable once the package is in transit.",
+      "Weekend and public holiday deliveries depend on the carrier, so an estimate that falls on one may move to the next working day."
+    ],
+    "order_status_agent": [
+      "Note: the carrier may not have scanned the package yet, so tracking may show limited detail for a few hours.",
+      "The order has a single shipment; no split deliveries were found.",
+      "Payment for this order was captured successfully.",
+      "No other open orders were found for this email address.",
+      "The estimated delivery date comes from the shipping service and may change once the package is in transit."
+    ],
+    "refund_agent": [
+      "The refund was issued to the original payment method.",
+      "The order status will update to refunded shortly.",
+      "No further action is needed from the customer.",
+      "If the bank does not show the refund within 5 business days, the customer can contact support with the transaction ID.",
+      "The transaction ID is the reference the payment provider uses, so the customer should quote it if they contact their bank about the refund.",
+      "The refund amount matches the order total that was originally charged, and no restocking fee was applied.",
+      "Refunds are processed in full for the order total, including shipping, unless the customer asked for a partial refund.",
+      "Card refunds typically take 3 to 5 business days to appear on the statement, PayPal refunds usually within 24 hours, and bank transfers can take 5 to 10 business days.",
+      "If the order had already shipped, the customer does not need to return the package before the refund settles."
+    ],
+    "preamble": [
+      "Let me pull that up for you.",
+      "I'll check our order system now so I can give you an accurate answer.",
+      "One moment while I look at the latest shipping information."
+    ]
   },
   "scenarios": [
     {
