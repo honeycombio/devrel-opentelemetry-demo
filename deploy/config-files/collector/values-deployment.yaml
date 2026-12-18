@@ -82,10 +82,10 @@ config:
 
             - merge_maps(attributes, attributes[ "metadata"], "upsert") where IsMap(attributes[ "metadata"])
             - set(attributes["k8s.pod.name"], attributes["regarding"]["name"]) where attributes["regarding"]["kind"] == "Pod"
-            # Matches the Deployment name inside a pod name, which is
-            # <deployment>-<replicaset hash, 6-10 chars>-<pod suffix, 5 chars>.
-            - set(resource.attributes["service.name"], ExtractPatterns(attributes["k8s.pod.name"], "^(?P<service>.+)-[a-z0-9]{6,10}-[a-z0-9]{5}$")["service"])
-              where IsMatch(attributes["k8s.pod.name"], "^.+-[a-z0-9]{6,10}-[a-z0-9]{5}$")
+            # Matches <deployment>-<pod-template-hash, 8-10 chars>-<pod suffix, 5 chars>. Kubernetes builds both
+            # random parts from the alphabet bcdfghjklmnpqrstvwxz2456789, so DaemonSet and Job pods do not match.
+            - set(resource.attributes["service.name"], ExtractPatterns(attributes["k8s.pod.name"], "^(?P<service>.+)-[bcdfghjklmnpqrstvwxz2456789]{8,10}-[bcdfghjklmnpqrstvwxz2456789]{5}$")["service"])
+              where IsMatch(attributes["k8s.pod.name"], "^.+-[bcdfghjklmnpqrstvwxz2456789]{8,10}-[bcdfghjklmnpqrstvwxz2456789]{5}$")
             - set(resource.attributes["service.name"], "api-gateway") where resource.attributes["service.name"] == "frontend"
             - set(attributes["k8s.node.name"], attributes["regarding"]["name"]) where attributes["regarding"]["kind"] == "Node"
             - set(attributes["k8s.job.name"], attributes["regarding"]["name"]) where attributes["regarding"]["kind"] == "Job"

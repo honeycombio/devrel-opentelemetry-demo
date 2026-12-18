@@ -8,4 +8,5 @@ issues: [65]
 
 subtext: |-
   The service name is the Deployment name taken from the pod name, with `frontend` renamed to `api-gateway`.
-  Pods without a ReplicaSet hash in their name, such as StatefulSet pods, get no service name.
+  Pods without a ReplicaSet hash in their name, such as StatefulSet, DaemonSet, and Job pods, get no service name.
+  Events about Nodes are recorded in the `default` namespace, so they no longer arrive.
