@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: llm-evals
+
+note: Exit the process when the Kafka consumer crashes and kafkajs will not restart it, so Kubernetes restarts the pod instead of leaving an idle evaluator. Also exit after disconnecting on SIGTERM.
+
+issues: [69]

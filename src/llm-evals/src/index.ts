@@ -296,6 +296,11 @@ async function main() {
   await consumer.subscribe({ topic: TOPIC, fromBeginning: false });
   console.log(`LLM Evals consumer connected, waiting for messages on topic "${TOPIC}"`);
 
+  consumer.on(consumer.events.CRASH, ({ payload }) => {
+    console.error('Consumer crashed:', payload.error);
+    if (!payload.restart) process.exit(1);
+  });
+
   await consumer.run({
     partitionsConsumedConcurrently: PARTITIONS_CONCURRENCY,
     eachMessage: async ({ message, heartbeat }) => {
@@ -336,4 +341,5 @@ main().catch((err) => {
 
 process.on('SIGTERM', async () => {
   await consumer.disconnect();
+  process.exit(0);
 });
