@@ -13,3 +13,6 @@ opentelemetry-instrumentation-fastapi
 opentelemetry-instrumentation-grpc
 opentelemetry-instrumentation-httpx
 opentelemetry-instrumentation-redis
+openfeature-sdk
+openfeature-provider-ofrep
+openfeature-hooks-opentelemetry

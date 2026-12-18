@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: storechat
+
+note: Evaluate the `storechatConversationFailure` flag through OpenFeature with the OFREP provider and the OpenTelemetry tracing hook, so the request span records the flag key, variant and reason as a `feature_flag.evaluation` event.
+
+issues: [68]
