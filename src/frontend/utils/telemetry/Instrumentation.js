@@ -19,7 +19,8 @@ const {envDetector, hostDetector, osDetector, processDetector} = require('@opent
 
 const BAGGAGE_SPAN_ATTRIBUTES = ['session.id', 'enduser.id', 'user.id', 'demo.corporate_user.id', 'demo.company'];
 
-// Next.js sets http.route on the HTTP server span but never renames it, so the span stays named by method only.
+// Workaround for https://github.com/open-telemetry/opentelemetry-js/issues/4959: instrumentation-http names server spans
+// by method only. Next.js sets http.route on them (vercel/next.js#90832) but does not rename them.
 class HttpServerSpanNameProcessor {
   onStart() {}
 
