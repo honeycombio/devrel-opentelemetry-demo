@@ -42,10 +42,13 @@ async def get_ads(category: str):
     Eg : category: `telescopes` or `travel`"""
     url = f"http://{BASE_URL}/api/data"
     params = {"contextKeys": category}
-    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-        res = await client.get(url, params=params)
-        res.raise_for_status()
-        return res.json()
+    try:
+        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+            res = await client.get(url, params=params)
+            res.raise_for_status()
+            return res.json()
+    except Exception as e:
+        return f"Error fetching ads: {e}"
 
 
 @count_tool_call
@@ -166,11 +169,11 @@ async def get_shipping_quote(items, currency_code, address):
     normalised_items = []
     for it in items:
         if not isinstance(it, dict):
-            raise ToolException(f"Error fetching shipping quote: invalid item {it!r}")
+            raise ToolException(f"Invalid shipping quote item {it!r}")
         product_id = it.get("productId") or it.get("product_id")
         quantity = it.get("quantity", 1)
         if not product_id:
-            raise ToolException("Error fetching shipping quote: each item must include productId")
+            raise ToolException("Each shipping quote item must include productId")
         normalised_items.append({"productId": product_id, "quantity": quantity})
 
     params = {
