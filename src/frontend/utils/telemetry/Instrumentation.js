@@ -1,6 +1,7 @@
 // Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
+const {SpanKind} = require('@opentelemetry/api');
 const {NodeSDK} = require('@opentelemetry/sdk-node');
 const {getNodeAutoInstrumentations} = require('@opentelemetry/auto-instrumentations-node');
 const {OTLPTraceExporter} = require('@opentelemetry/exporter-trace-otlp-grpc');
@@ -18,6 +19,29 @@ const {envDetector, hostDetector, osDetector, processDetector} = require('@opent
 
 const BAGGAGE_SPAN_ATTRIBUTES = ['session.id', 'enduser.id', 'user.id', 'demo.corporate_user.id', 'demo.company'];
 
+// Next.js sets http.route on the HTTP server span but never renames it, so the span stays named by method only.
+class HttpServerSpanNameProcessor {
+  onStart() {}
+
+  onEnding(span) {
+    const route = span.attributes['http.route'];
+    const method = span.attributes['http.request.method'] ?? span.attributes['http.method'];
+    if (route && method && span.kind === SpanKind.SERVER && span.instrumentationScope.name === '@opentelemetry/instrumentation-http') {
+      span.updateName(`${method} ${route}`);
+    }
+  }
+
+  onEnd() {}
+
+  forceFlush() {
+    return Promise.resolve();
+  }
+
+  shutdown() {
+    return Promise.resolve();
+  }
+}
+
 const sdk = new NodeSDK({
   instrumentations: getNodeAutoInstrumentations({
     // disable fs/dns/net instrumentation to reduce noise
@@ -27,6 +51,7 @@ const sdk = new NodeSDK({
   }),
   spanProcessors: [
     new BaggageSpanProcessor(key => BAGGAGE_SPAN_ATTRIBUTES.includes(key)),
+    new HttpServerSpanNameProcessor(),
     new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })
   ],
   logRecordProcessors: [
