@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: checkout, collector
+
+note: Record checkout's Kafka partition from the producer ack as `messaging.destination.partition.id`, and rename the deprecated Kafka partition and operation attributes in the collector.
+
+issues: [66]

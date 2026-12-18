@@ -6,12 +6,18 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/IBM/sarama"
+	"go.opentelemetry.io/otel/attribute"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -20,6 +26,71 @@ import (
 
 	pb "github.com/open-telemetry/opentelemetry-demo/src/checkout/genproto/oteldemo"
 )
+
+type roundRobinProducer struct {
+	sarama.AsyncProducer
+	input      chan *sarama.ProducerMessage
+	successes  chan *sarama.ProducerMessage
+	errors     chan *sarama.ProducerError
+	partitions int32
+}
+
+func newRoundRobinProducer(partitions int32) *roundRobinProducer {
+	p := &roundRobinProducer{
+		input:      make(chan *sarama.ProducerMessage),
+		successes:  make(chan *sarama.ProducerMessage, 1),
+		errors:     make(chan *sarama.ProducerError),
+		partitions: partitions,
+	}
+	go func() {
+		var n int64
+		for msg := range p.input {
+			msg.Partition = int32(n % int64(p.partitions))
+			msg.Offset = n
+			n++
+			p.successes <- msg
+		}
+	}()
+	return p
+}
+
+func (p *roundRobinProducer) Input() chan<- *sarama.ProducerMessage     { return p.input }
+func (p *roundRobinProducer) Successes() <-chan *sarama.ProducerMessage { return p.successes }
+func (p *roundRobinProducer) Errors() <-chan *sarama.ProducerError      { return p.errors }
+
+func TestSendToPostProcessorRecordsPartitionFromAck(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	tracer = tp.Tracer("test")
+	logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	cs := &checkout{KafkaProducerClient: newRoundRobinProducer(3)}
+	for range 3 {
+		cs.sendToPostProcessor(context.Background(), &pb.OrderResult{OrderId: "order-1"})
+	}
+
+	spans := recorder.Ended()
+	if len(spans) != 3 {
+		t.Fatalf("ended spans = %d, want 3", len(spans))
+	}
+	for i, span := range spans {
+		attrs := map[string]attribute.Value{}
+		for _, kv := range span.Attributes() {
+			attrs[string(kv.Key)] = kv.Value
+		}
+		if got, want := attrs["messaging.destination.partition.id"].AsString(), strconv.Itoa(i); got != want {
+			t.Errorf("span %d messaging.destination.partition.id = %q, want %q", i, got, want)
+		}
+		if got := attrs["messaging.operation.type"].AsString(); got != "send" {
+			t.Errorf("span %d messaging.operation.type = %q, want send", i, got)
+		}
+		for _, deprecated := range []string{"messaging.kafka.destination.partition", "messaging.operation"} {
+			if _, ok := attrs[deprecated]; ok {
+				t.Errorf("span %d has deprecated attribute %s", i, deprecated)
+			}
+		}
+	}
+}
 
 type roundTripperFunc func(*http.Request) (*http.Response, error)
 

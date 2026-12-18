@@ -285,6 +285,24 @@ opentelemetry-collector:
               # Drops the legacy names mapped above.
               - delete_matching_keys(attributes, "^(http\\.(method|status_code|url|protocol)|user_agent|peer\\.address|request_size|response_size|retry\\.count)$")
 
+      # The .NET zero-code Kafka instrumentation emits the deprecated partition and
+      # operation attributes. This renames them to the current semconv names so every
+      # Kafka span uses the same ones. Offsets are not renamed.
+      transform/kafka_semconv:
+        error_mode: ignore
+        trace_statements:
+          - context: span
+            conditions:
+              - attributes["messaging.system"] == "kafka"
+            statements:
+              - set(attributes["messaging.destination.partition.id"], String(attributes["messaging.kafka.destination.partition"])) where attributes["messaging.kafka.destination.partition"] != nil and attributes["messaging.destination.partition.id"] == nil
+              - delete_key(attributes, "messaging.kafka.destination.partition")
+              # The deprecated operation values `publish` and `deliver` became `send` and `process`.
+              - set(attributes["messaging.operation.type"], "send") where attributes["messaging.operation"] == "publish" and attributes["messaging.operation.type"] == nil
+              - set(attributes["messaging.operation.type"], "process") where attributes["messaging.operation"] == "deliver" and attributes["messaging.operation.type"] == nil
+              - set(attributes["messaging.operation.type"], attributes["messaging.operation"]) where attributes["messaging.operation"] != nil and attributes["messaging.operation.type"] == nil
+              - delete_key(attributes, "messaging.operation")
+
       transform/service_names:
         error_mode: ignore
         log_statements:
@@ -491,6 +509,7 @@ opentelemetry-collector:
             - transform/genai_canonicalize_token_names
             - transform/genai_fix_token_counts
             - transform/envoy_http_semconv
+            - transform/kafka_semconv
             - transform/service_names
             - transform/attribution
 

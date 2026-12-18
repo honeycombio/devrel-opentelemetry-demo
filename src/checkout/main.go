@@ -912,6 +912,7 @@ func (cs *checkout) sendToPostProcessor(ctx context.Context, result *pb.OrderRes
 			span.SetAttributes(
 				attribute.Bool("messaging.kafka.producer.success", true),
 				attribute.Int("messaging.kafka.producer.duration_ms", int(time.Since(startTime).Milliseconds())),
+				attribute.String("messaging.destination.partition.id", strconv.Itoa(int(successMsg.Partition))),
 				attribute.KeyValue(semconv.MessagingKafkaMessageOffset(int(successMsg.Offset))),
 			)
 			logger.Info(fmt.Sprintf("Successful to write message. offset: %v, duration: %v", successMsg.Offset, time.Since(startTime)))
@@ -970,8 +971,7 @@ func createProducerSpan(ctx context.Context, msg *sarama.ProducerMessage) trace.
 			semconv.NetworkTransportTCP,
 			semconv.MessagingSystemKafka,
 			semconv.MessagingDestinationName(msg.Topic),
-			semconv.MessagingOperationPublish,
-			semconv.MessagingKafkaDestinationPartition(int(msg.Partition)),
+			attribute.String("messaging.operation.type", "send"),
 		),
 	)
 
