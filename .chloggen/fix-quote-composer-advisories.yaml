@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: quote
+note: Bump guzzlehttp/guzzle to 7.19.1 and slim/slim to 4.16.1, which Composer blocks at the old versions because of security advisories
+issues: [65]

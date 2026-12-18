@@ -8,9 +8,11 @@ WORKDIR /build
 COPY ./ocb-config.yaml ocb-config.yaml
 
 RUN go install go.opentelemetry.io/collector/cmd/builder@v0.160.0
-# Allows symbolic-go's "-Wl,-rpath <dir>" cgo linker flag: matches "-Wl,-rpath" and its separate
-# argument, the module's own lib/linux_<arch> directory.
-ENV CGO_LDFLAGS_ALLOW='-Wl,-rpath|/go/pkg/mod/github.com/honeycombio/symbolic-go@[^/]+/lib/linux_[a-z0-9_]+'
+# Allows symbolic-go's "-Wl,-rpath <dir>" cgo linker flag. Go matches the allow list against the
+# whole flag string, "-Wl,-rpath" plus its separate argument, which is the module's own
+# lib/linux_<arch> directory. Do not add a shorter alternative before it: Go takes the first
+# alternative that matches and rejects the flag unless that match covers the whole string.
+ENV CGO_LDFLAGS_ALLOW='-Wl,-rpath /go/pkg/mod/github.com/honeycombio/symbolic-go@[^/]+/lib/linux_[a-z0-9_]+'
 RUN CGO_ENABLED=1 builder --config ocb-config.yaml
 
 FROM gcr.io/distroless/cc
