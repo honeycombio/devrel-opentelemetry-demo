@@ -46,6 +46,13 @@
       "replies": ["You're welcome — clear skies!", "You're welcome! Let me know if anything else comes up with your order."]
     },
     {
+      "id": "cancel_order",
+      "match": ["\\bcancel"],
+      "topic": "none",
+      "routes": {"reply": 1},
+      "replies": ["I can refund orders, but I can't cancel them before dispatch from this channel — for pre-dispatch cancellation, please email support@telescopeshop.example with your order number. If the order does dispatch before they get to it, just refuse the delivery and I can refund you once it's marked returned to the warehouse."]
+    },
+    {
       "id": "refund_earlier_order",
       "match": ["earlier (one|ones|order)", "older order"],
       "topic": "refund",
