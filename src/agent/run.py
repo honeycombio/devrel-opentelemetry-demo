@@ -12,7 +12,6 @@ from dotenv import load_dotenv
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.instrumentation.openai import OpenAIInstrumentor
-from src.agents.agents import Agent
 from src.agents.feature_flags import init_feature_flags
 from traceloop.sdk import Traceloop
 
@@ -26,6 +25,8 @@ Traceloop.init(
 
 init_feature_flags()
 
+# vcrpy keeps the httpx transport it finds when it is first imported, so this
+# has to run before src.agents.agents imports it, or tool calls lose their spans.
 HTTPXClientInstrumentor().instrument()
 
 if not OpenAIInstrumentor().is_instrumented_by_opentelemetry:
@@ -34,6 +35,8 @@ if not OpenAIInstrumentor().is_instrumented_by_opentelemetry:
 
 async def start_servers():
     """Run the LangGraph Agent server"""
+    from src.agents.agents import Agent
+
     tasks = []
     agent = Agent()
     FastAPIInstrumentor.instrument_app(agent.app)

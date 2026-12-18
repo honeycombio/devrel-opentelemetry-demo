@@ -213,9 +213,20 @@ The `fixtures/vcr_cassettes` directory is used when `USE_VCR=True`. Cassette
 This mode is useful for deterministic development and tests that should not
 call the live LLM API.
 
+Cassettes contain chat completion requests only. Other HTTP traffic made while a
+cassette is active, such as tool calls and telemetry exports, is neither recorded
+nor replayed.
+
 Both cassettes have been updated with real looping interactions recorded
 with `aiRunawayAgent` enabled, and replay the looping behavior
 deterministically under `USE_VCR=True`.
+
+Each recorded chat completion includes a `usage` block, so token metrics
+(`gen_ai.client.token.usage`) and `gen_ai.usage.*` span attributes are emitted
+during replay. The values are synthetic: they were estimated with the
+`o200k_base` tokenizer from the recorded request messages, tool schemas and
+response content, not reported by the provider. Prompt tokens grow with each
+turn of a looping interaction.
 
 ## File Layout
 
