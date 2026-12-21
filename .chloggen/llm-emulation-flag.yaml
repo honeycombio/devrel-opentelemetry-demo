@@ -1,0 +1,9 @@
+change_type: enhancement
+
+component: store-chat
+
+note: Add the `llmEmulation` flag, on by default, which emulates Bedrock in store-chat and scores llm-evals with deterministic rules so the demo runs without Bedrock cost.
+
+issues: [68]
+
+subtext:

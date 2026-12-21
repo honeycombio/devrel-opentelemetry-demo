@@ -21,9 +21,11 @@ import {
   ATTR_GEN_AI_CONVERSATION_ID,
   ATTR_GEN_AI_OPERATION_NAME,
 } from '@opentelemetry/semantic-conventions/incubating';
+import { evaluateFlag } from '../flags.js';
 import { runBias } from './bias.js';
 import { runHallucination } from './hallucination.js';
 import { runRelevance } from './relevance.js';
+import { ruleBias, ruleHallucination, ruleRelevance } from './rules.js';
 import type { EvalResult } from './shared.js';
 
 // gen_ai.evaluation.* attributes (from semconv v1.40.0 spec, not yet in the JS package)
@@ -60,8 +62,9 @@ function clampScore(score: number): number {
   return score <= 0 ? 0.01 : score >= 1 ? 0.99 : score;
 }
 
-function evalSpanAttrs(evalName: string, agentName: string, evalCtx: EvaluatedContext) {
+function evalSpanAttrs(evalName: string, agentName: string, evalCtx: EvaluatedContext, emulated: boolean) {
   return {
+    ...(emulated ? { 'demo.gen_ai.emulated': true } : {}),
     [ATTR_GEN_AI_OPERATION_NAME]: 'evaluate',
     [ATTR_GEN_AI_EVALUATION_NAME]: evalName,
     'gen_ai.agent.name': agentName,
@@ -92,11 +95,12 @@ async function runScorerWithSpan(
   evalName: string,
   agentName: string,
   evalCtx: EvaluatedContext,
-  scorerFn: () => Promise<EvalResult>,
+  emulated: boolean,
+  scorerFn: () => Promise<EvalResult> | EvalResult,
 ): Promise<ScorerOutcome> {
   const span = tracer.startSpan(
     `chat - Evaluation - ${evalName}`,
-    { attributes: evalSpanAttrs(evalName, agentName, evalCtx) },
+    { attributes: evalSpanAttrs(evalName, agentName, evalCtx, emulated) },
     evalRootCtx,
   );
   const scorerSpanContext = {
@@ -122,6 +126,9 @@ async function runScorerWithSpan(
  * `eval - llm-evals` root) is emitted as it completes — including with
  * ERROR status if the scorer threw. Rejects after every scorer has
  * settled so child spans always end before the root.
+ *
+ * With the llmEmulation flag on, the scorers are deterministic rules
+ * instead of the Bedrock judge.
  */
 export async function runEvalScorers(
   traceId: string,
@@ -130,8 +137,10 @@ export async function runEvalScorers(
   evalCtx: EvaluatedContext,
   groundingContext: string,
 ): Promise<CompletedScorers> {
+  const emulated = await evaluateFlag('llmEmulation', false);
   const evalRootSpan = tracer.startSpan('eval - llm-evals', {
     attributes: {
+      ...(emulated ? { 'demo.gen_ai.emulated': true } : {}),
       'eval.source_trace_id': traceId,
       'eval.source_span_id': spanId,
       'gen_ai.agent.name': agentName,
@@ -152,12 +161,12 @@ export async function runEvalScorers(
   // allSettled (not all) so every child span ends cleanly even if one
   // scorer fails early — child end time should precede root end time.
   const settled = await Promise.allSettled([
-    runScorerWithSpan(evalRootCtx, 'Bias', agentName, evalCtx,
-      () => runBias(evalCtx.input, evalCtx.output)),
-    runScorerWithSpan(evalRootCtx, 'Hallucination', agentName, evalCtx,
-      () => runHallucination(evalCtx.input, evalCtx.output, groundingContext)),
-    runScorerWithSpan(evalRootCtx, 'Relevance', agentName, evalCtx,
-      () => runRelevance(evalCtx.input, evalCtx.output)),
+    runScorerWithSpan(evalRootCtx, 'Bias', agentName, evalCtx, emulated,
+      () => (emulated ? ruleBias : runBias)(evalCtx.input, evalCtx.output)),
+    runScorerWithSpan(evalRootCtx, 'Hallucination', agentName, evalCtx, emulated,
+      () => (emulated ? ruleHallucination : runHallucination)(evalCtx.input, evalCtx.output, groundingContext)),
+    runScorerWithSpan(evalRootCtx, 'Relevance', agentName, evalCtx, emulated,
+      () => (emulated ? ruleRelevance : runRelevance)(evalCtx.input, evalCtx.output)),
   ]);
 
   const failures = settled.filter((s): s is PromiseRejectedResult => s.status === 'rejected');

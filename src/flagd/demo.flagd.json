@@ -308,6 +308,15 @@
       },
       "defaultVariant": "off"
     },
+    "llmEmulation": {
+      "description": "Emulate Bedrock in store-chat and llm-evals instead of calling it. Replies, token usage and latency follow the questions asked and the real tool results; evals score with deterministic rules instead of an LLM judge. No Bedrock cost.",
+      "state": "ENABLED",
+      "variants": {
+        "on": true,
+        "off": false
+      },
+      "defaultVariant": "on"
+    },
     "storechatRefundBackupOrders": {
       "description": "Drive store-chat refund traffic against a small fixed pool of customer emails so orders accumulate. lookup_orders has no pagination, so the tool result fed back to the model grows over time and inflates LLM input tokens per conversation.",
       "state": "ENABLED",

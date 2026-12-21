@@ -14,7 +14,11 @@ services:
     bedrockHaikuProfileArn: ""
     kafkaAddr: ""
     replicas: 1
-    env: []
+    env:
+      - name: FLAGD_HOST
+        value: "flagd"
+      - name: FLAGD_OFREP_PORT
+        value: "8016"
 
   storechat:
     enabled: true

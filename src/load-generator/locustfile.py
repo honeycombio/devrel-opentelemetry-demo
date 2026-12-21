@@ -406,8 +406,13 @@ PASTED_EMAIL_TASK_MIN_INTERVAL_SECONDS = 600  # ~10 min/user keeps this rare
 # Agent (Bedrock-hitting) loadgen tasks are opt-in. Locals share one AWS
 # account; without this guard every developer's namespace would hammer
 # Bedrock concurrently, making cost and CloudWatch metrics unattributable.
-# Set AGENT_LOAD_ENABLED=true in the deployed environment only.
-agent_load_enabled = os.environ.get("AGENT_LOAD_ENABLED", "").lower() in ("true", "yes", "on", "1")
+# Set AGENT_LOAD_ENABLED=true in the deployed environment only. The
+# llmEmulation flag also turns them on, since emulated chats cost nothing.
+_agent_load_env = os.environ.get("AGENT_LOAD_ENABLED", "").lower() in ("true", "yes", "on", "1")
+
+
+def agent_load_enabled() -> bool:
+    return _agent_load_env or get_flagd_bool("llmEmulation")
 
 # Prompts the AstronomyShopAgent's bundled VCR fixtures
 # (src/agent/fixtures/vcr_cassettes) have canned responses for, so
@@ -520,7 +525,7 @@ class WebsiteUser(HttpUser):
         # refunds, shipping status). Rate-limit per user to ~1/min so AI
         # spend stays bounded; pick a randomized turn count so some
         # sessions are quick and some are longer.
-        if not agent_load_enabled:
+        if not agent_load_enabled():
             return
         now = time.monotonic()
         if now - self._last_store_chat_run < AI_TASK_MIN_INTERVAL_SECONDS:
@@ -571,7 +576,7 @@ class WebsiteUser(HttpUser):
         # doesn't bound the user `question` size before sending it to the model,
         # so this one conversation balloons LLM input_tokens vs. a normal
         # session — a clean per-conversation token spike to investigate.
-        if not agent_load_enabled:
+        if not agent_load_enabled():
             return
         now = time.monotonic()
         if now - self._last_pasted_email_run < PASTED_EMAIL_TASK_MIN_INTERVAL_SECONDS:
@@ -626,7 +631,7 @@ class WebsiteUser(HttpUser):
         # each one. lookup_orders has no pagination, so the JSON returned to the
         # refund agent grows over time and the per-conversation LLM input_tokens
         # climb with it.
-        if not agent_load_enabled:
+        if not agent_load_enabled():
             return
         if get_flagd_value("storechatRefundBackupOrders") <= 0:
             return

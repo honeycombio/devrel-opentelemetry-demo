@@ -3,6 +3,7 @@ import os
 from strands import Agent, tool
 from strands.models.bedrock import BedrockModel
 
+import llm_emulator
 from tools import check_shipping, get_order, lookup_orders, refund_order
 
 # Bedrock inference profile ARNs per agent role. Supervisor stays on Haiku 4.5
@@ -408,7 +409,9 @@ wrong.
 """
 
 
-def _make_model(model_id: str, *, enable_caching: bool) -> BedrockModel | None:
+def _make_model(model_id: str, role: str, *, enable_caching: bool, emulated: bool) -> BedrockModel | None:
+    if emulated:
+        model_id = model_id or llm_emulator.MODEL_IDS[role]
     if not model_id:
         return None
     # Two cache breakpoints:
@@ -425,14 +428,17 @@ def _make_model(model_id: str, *, enable_caching: bool) -> BedrockModel | None:
     if enable_caching:
         kwargs["cache_prompt"] = "default"
         kwargs["cache_tools"] = "default"
-    return BedrockModel(**kwargs)
+    model = BedrockModel(**kwargs)
+    if emulated:
+        llm_emulator.install(model, role)
+    return model
 
 
 # --- Agent factory functions ---
 # Created per-request so trace_attributes (conversation ID) can be set.
 
 
-def _make_order_status_agent(trace_attributes: dict) -> Agent:
+def _make_order_status_agent(trace_attributes: dict, emulated: bool) -> Agent:
     attrs = {**trace_attributes, "gen_ai.agent.name": "order_status_agent"}
     kwargs: dict = {
         "name": "order_status_agent",
@@ -446,14 +452,16 @@ def _make_order_status_agent(trace_attributes: dict) -> Agent:
     # Sub-agents don't cache.
     model = _make_model(
         _order_status_model_id or _supervisor_model_id,
+        "order_status_agent",
         enable_caching=False,
+        emulated=emulated,
     )
     if model:
         kwargs["model"] = model
     return Agent(**kwargs)
 
 
-def _make_refund_agent(trace_attributes: dict) -> Agent:
+def _make_refund_agent(trace_attributes: dict, emulated: bool) -> Agent:
     attrs = {**trace_attributes, "gen_ai.agent.name": "refund_agent"}
     kwargs: dict = {
         "name": "refund_agent",
@@ -467,7 +475,9 @@ def _make_refund_agent(trace_attributes: dict) -> Agent:
     # Sub-agents don't cache.
     model = _make_model(
         _refund_model_id or _supervisor_model_id,
+        "refund_agent",
         enable_caching=False,
+        emulated=emulated,
     )
     if model:
         kwargs["model"] = model
@@ -505,13 +515,19 @@ Always be friendly and concise. Format your response as plain text.
 def create_supervisor(
     conversation_id: str,
     messages: list[dict] | None = None,
+    emulated: bool = False,
 ) -> Agent:
-    """Create a supervisor agent with sub-agents, all sharing the conversation ID."""
+    """Create a supervisor agent with sub-agents, all sharing the conversation ID.
+
+    With emulated set, every agent talks to llm_emulator instead of Bedrock.
+    """
     trace_attrs = {"gen_ai.conversation.id": conversation_id}
+    if emulated:
+        trace_attrs["demo.gen_ai.emulated"] = True
 
     # Create sub-agents per-request so they get the conversation ID
-    order_agent = _make_order_status_agent(trace_attrs)
-    refund_agent = _make_refund_agent(trace_attrs)
+    order_agent = _make_order_status_agent(trace_attrs, emulated)
+    refund_agent = _make_refund_agent(trace_attrs, emulated)
 
     @tool
     def check_order_status(question: str, email: str) -> str:
@@ -553,7 +569,7 @@ def create_supervisor(
         "callback_handler": None,
         "trace_attributes": supervisor_attrs,
     }
-    model = _make_model(_supervisor_model_id, enable_caching=True)
+    model = _make_model(_supervisor_model_id, "supervisor", enable_caching=True, emulated=emulated)
     if model:
         kwargs["model"] = model
     if messages:

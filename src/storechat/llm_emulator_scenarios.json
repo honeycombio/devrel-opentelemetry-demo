@@ -1,0 +1,426 @@
+{
+  "source": "Routes, reply wording, token counts and latencies mined from store-chat spans in the devrel-demos/demo Honeycomb environment, 2026-12-17 19:00-22:00 UTC (922 Bedrock calls). Route weights are how often the real model took each route for that question.",
+  "models": {
+    "supervisor": "arn:aws:bedrock:eu-west-1:657166037864:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "order_status_agent": "arn:aws:bedrock:eu-west-1:657166037864:inference-profile/eu.amazon.nova-2-lite-v1:0",
+    "refund_agent": "arn:aws:bedrock:eu-west-1:657166037864:inference-profile/eu.amazon.nova-micro-v1:0"
+  },
+  "variability_source": "Percentiles below are P10, P50, P90 from 8,859 prod store-chat Bedrock calls, 2026-12-17 21:00 to 2026-12-18 21:00 UTC. Prod showed no throttling. Time to first token rose about 15 ms per 1,000 prompt tokens, and about 1% of calls were 1.5 to 4 times slower to start. Per-scenario output_tokens for pasted-email and refund turns, the customer-text token rate, and the slower generation on long prompts come from prod supervisor calls in 95 pasted-email and 95 refund traces, 2026-12-20 to 2026-12-21.",
+  "slow_start": {"probability": 0.012, "multiplier": [1.4, 2.0, 3.8]},
+  "calibration": {
+    "supervisor": {
+      "input_base": 330,
+      "input_per_char": 0.38,
+      "input_per_customer_char": 0.26,
+      "ms_per_token_per_1k_prompt_tokens": 0.15,
+      "cached_prefix_tokens": 5016,
+      "tool_call_tokens": 75,
+      "ttft_ms_per_1k_prompt_tokens": 15,
+      "typical_prompt_tokens": 5400,
+      "tool": {"ttft_ms": [444, 561, 735], "ms_per_output_token": [2.3, 3.2, 4.6], "output_tokens": [98, 114, 161]},
+      "final": {"ttft_ms": [404, 492, 701], "ms_per_output_token": [4.66, 7.2, 8.72], "output_tokens": [52, 98, 311]}
+    },
+    "order_status_agent": {
+      "input_base": 1148,
+      "input_per_char": 0.41,
+      "tool_call_tokens": 30,
+      "ttft_ms_per_1k_prompt_tokens": 15,
+      "typical_prompt_tokens": 1700,
+      "tool": {"ttft_ms": [422, 470, 618], "ms_per_output_token": [0.03, 0.05, 0.4]},
+      "final": {"ttft_ms": [321, 353, 452], "ms_per_output_token": [2.97, 4.09, 5.1], "output_tokens": [49, 75, 155]}
+    },
+    "refund_agent": {
+      "input_base": 625,
+      "input_per_char": 0.44,
+      "tool_call_tokens": 110,
+      "ttft_ms_per_1k_prompt_tokens": 15,
+      "typical_prompt_tokens": 1400,
+      "tool": {"ttft_ms": [264, 279, 305], "ms_per_output_token": [2.9, 3.4, 4.0]},
+      "final": {"ttft_ms": [255, 280, 304], "ms_per_output_token": [3.3, 3.42, 3.78], "output_tokens": [117, 160, 428]}
+    }
+  },
+  "elaborations": {
+    "supervisor": {
+      "general": [
+        "If you need help with anything outside order status and refunds, support@telescopeshop.example can take it from there."
+      ],
+      "status": [
+        "Tracking details usually appear within 24–48 hours of the order being handed to the carrier.",
+        "If the carrier shows a delivery date that has passed without the package arriving, let me know and I'll look into it.",
+        "You can follow the package on the carrier's site with the tracking ID once it has been scanned.",
+        "Orders usually move from processing to dispatched within a few hours of being picked at the warehouse.",
+        "Estimated delivery dates become more reliable once the package is in transit.",
+        "Weekend and public holiday deliveries depend on the carrier, so an estimate that falls on one may move to the next working day.",
+        "If the package arrives damaged, keep the packaging and let me know, and I can sort out a refund from here.",
+        "The carrier usually updates tracking at each depot scan, so a day or two without movement is normal while the package is in transit."
+      ],
+      "refund_pending": [
+        "Once the refund is issued, it goes back to the original payment method you used at checkout.",
+        "Card refunds typically take 3–5 business days to appear, PayPal usually within 24 hours, and bank transfers 5–10 business days.",
+        "You won't need to send the item back before the refund settles.",
+        "If you'd rather have a replacement than a refund, support@telescopeshop.example can arrange that instead.",
+        "Refunds cover the full order total, including shipping, unless you only want part of the order refunded.",
+        "You'll get a refund reference once it's done, which you can quote to your bank if the money takes longer than expected."
+      ],
+      "refund": [
+        "Card refunds typically take 3–5 business days to appear, PayPal usually within 24 hours, and bank transfers 5–10 business days.",
+        "The refund goes back to the original payment method, and you'll get a confirmation email once it has been issued.",
+        "If the refund hasn't shown up after 5 business days, send support@telescopeshop.example the refund reference and they can trace it with the bank.",
+        "You don't need to send the item back before the refund settles.",
+        "The refund covers the full order total, including shipping.",
+        "Your bank statement may show the refund under the store's payment provider rather than our name, so look for the amount if you don't see it at first.",
+        "If you change your mind and want a replacement instead, support@telescopeshop.example can arrange one."
+      ],
+      "items": [
+        "Your order confirmation email has the full receipt, including each item and the shipping address.",
+        "If anything arrives damaged or isn't what you expected, I can process a refund for you from here.",
+        "Prices shown are what you were charged at checkout, including any discount that was applied."
+      ]
+    },
+    "supervisor_topics": {
+      "status": ["status"],
+      "tracking": ["status"],
+      "pasted": ["status"],
+      "lost": ["status", "refund_pending"],
+      "refund": ["refund_pending"],
+      "refund_item": ["refund_pending"],
+      "refund_done": ["refund"],
+      "return": ["refund_pending", "items"],
+      "items": ["items"],
+      "price": ["items"]
+    },
+    "order_status_agent": [
+      "Note: the carrier may not have scanned the package yet, so tracking may show limited detail for a few hours.",
+      "The order has a single shipment; no split deliveries were found.",
+      "Payment for this order was captured successfully.",
+      "No other open orders were found for this email address.",
+      "The estimated delivery date comes from the shipping service and may change once the package is in transit."
+    ],
+    "refund_agent": [
+      "The refund was issued to the original payment method.",
+      "The order status will update to refunded shortly.",
+      "No further action is needed from the customer.",
+      "If the bank does not show the refund within 5 business days, the customer can contact support with the transaction ID.",
+      "The transaction ID is the reference the payment provider uses, so the customer should quote it if they contact their bank about the refund.",
+      "The refund amount matches the order total that was originally charged, and no restocking fee was applied.",
+      "Refunds are processed in full for the order total, including shipping, unless the customer asked for a partial refund.",
+      "Card refunds typically take 3 to 5 business days to appear on the statement, PayPal refunds usually within 24 hours, and bank transfers can take 5 to 10 business days.",
+      "If the order had already shipped, the customer does not need to return the package before the refund settles."
+    ],
+    "preamble": [
+      "Let me pull that up for you.",
+      "I'll check our order system now so I can give you an accurate answer.",
+      "One moment while I look at the latest shipping information."
+    ],
+    "preamble_process_refund": [
+      "I'm sorry the order didn't work out, and I'll get this sorted for you.",
+      "I'll confirm the order details first, then issue the refund to your original payment method.",
+      "Once it's processed you'll get a refund reference you can quote to your bank if you need to.",
+      "Card refunds usually take 3–5 business days to show up on your statement, so I'll make sure you have the reference before we finish.",
+      "If the order includes more than one item, I'll refund the whole order unless you tell me otherwise.",
+      "You don't need to return the package first; the refund is processed from our side straight away."
+    ],
+    "preamble_check_order_status": [
+      "Before anything else, I want to make sure I'm looking at the right order.",
+      "I'll check the order's current status and shipping details so we know exactly where it stands.",
+      "I'll also pull the latest tracking information from the carrier so you get the most up-to-date picture.",
+      "This should only take a moment."
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "pasted_email_thread",
+      "output_tokens": {"tool": [120, 139, 158], "final": [230, 282, 346]},
+      "match": ["forwarded message"],
+      "topic": "pasted",
+      "routes": {"check_order_status": 1},
+      "preamble": ["I'm going to check the current status of your order right now."],
+      "tool_question": "What is the current shipping status of order {order_ref}? Has the package moved or been marked delivered?"
+    },
+    {
+      "id": "thanks",
+      "match": ["^\\s*(thanks|thank you|cheers)\\b"],
+      "topic": "none",
+      "routes": {"reply": 1},
+      "replies": ["You're welcome — clear skies!", "You're welcome! Let me know if anything else comes up with your order."]
+    },
+    {
+      "id": "cancel_order",
+      "match": ["\\bcancel"],
+      "topic": "none",
+      "routes": {"reply": 1},
+      "replies": ["I can refund orders, but I can't cancel them before dispatch from this channel — for pre-dispatch cancellation, please email support@telescopeshop.example with your order number. If the order does dispatch before they get to it, just refuse the delivery and I can refund you once it's marked returned to the warehouse."]
+    },
+    {
+      "id": "refund_earlier_order",
+      "output_tokens": {"tool": [98, 127, 326], "final": [52, 90, 280]},
+      "match": ["earlier (one|ones|order)", "older order"],
+      "topic": "refund",
+      "routes": {"process_refund": 3, "check_order_status": 1},
+      "tool_question": "Refund an earlier order (not the most recent one): {question}"
+    },
+    {
+      "id": "refund_wrong_model",
+      "output_tokens": {"tool": [98, 127, 326], "final": [52, 90, 280]},
+      "match": ["refund the telescope", "wrong model"],
+      "topic": "refund_item",
+      "routes": {"check_order_status": 4, "reply": 2, "process_refund": 1},
+      "replies": ["I can help with that refund. Could you confirm which item is the telescope? If it's the whole order, I can refund all of it; if it's just one item, I'll need to know which product so I refund the right one."]
+    },
+    {
+      "id": "refund_recent_damaged",
+      "output_tokens": {"tool": [98, 127, 326], "final": [52, 90, 280]},
+      "match": ["refund my (most recent|latest|last) order", "arrived damaged"],
+      "topic": "refund",
+      "routes": {"process_refund": 6, "check_order_status": 3, "reply": 1},
+      "replies": ["I'm sorry it arrived damaged. Just to confirm, you'd like a refund for your most recent order? Reply yes and I'll process it."]
+    },
+    {
+      "id": "refund_timing",
+      "match": ["money be back", "refund (take|appear|show)", "when will .*(refund|money)"],
+      "topic": "refund_timing",
+      "routes": {"reply": 4, "check_order_status": 1},
+      "replies": [
+        "Card refunds typically appear within 3–5 business days. The exact timing depends on your bank — some newer banks like Monzo or Revolut release refunds within hours, but most take the full 3–5 days.\n\nIf it's been longer than 5 business days and the refund still hasn't shown up, let me know and I can look into it further.",
+        "Refunds go back to your original payment method. For cards that's usually 3–5 business days, PayPal is usually within 24 hours, and bank transfers can take 5–10 business days. If it hasn't appeared after that, let me know and I'll check on it."
+      ]
+    },
+    {
+      "id": "lookup_orders",
+      "match": ["(look|pull) up my (recent )?orders", "my recent orders"],
+      "topic": "items",
+      "routes": {"check_order_status": 15}
+    },
+    {
+      "id": "return_something",
+      "match": ["need to return", "want to return", "return (something|an item|it)"],
+      "topic": "return",
+      "routes": {"reply": 10, "check_order_status": 8},
+      "replies": ["I can help you with that. To get started, could you tell me which order you'd like to return? I can look up your recent orders and we can sort out the refund from there."]
+    },
+    {
+      "id": "lost_refund",
+      "match": ["if it'?s lost", "lost.*refund", "refund.*lost"],
+      "topic": "lost",
+      "routes": {"check_order_status": 2}
+    },
+    {
+      "id": "tracking_number",
+      "match": ["tracking (number|id|code)"],
+      "topic": "tracking",
+      "routes": {"check_order_status": 9},
+      "tool_question": "What is the tracking number for my most recent order?"
+    },
+    {
+      "id": "shipped_yet",
+      "match": ["shipped yet", "has my (package|order) shipped"],
+      "topic": "status",
+      "routes": {"check_order_status": 17}
+    },
+    {
+      "id": "not_arrived",
+      "match": ["(hasn'?t|has not|not) arrived", "been a week"],
+      "topic": "status",
+      "routes": {"check_order_status": 9}
+    },
+    {
+      "id": "check_shipping",
+      "match": ["shipping status", "check (the )?shipping"],
+      "topic": "status",
+      "routes": {"check_order_status": 4}
+    },
+    {
+      "id": "arrival",
+      "match": ["when will (it|my order|my package) (arrive|get here|be delivered)"],
+      "topic": "status",
+      "routes": {"check_order_status": 5},
+      "tool_question": "When will my most recent order arrive?"
+    },
+    {
+      "id": "recent_order_status",
+      "match": ["status of my (most recent |latest |last )?order", "where is my (order|package)"],
+      "topic": "status",
+      "routes": {"check_order_status": 8}
+    },
+    {
+      "id": "what_did_i_buy",
+      "match": ["bought something", "what (was it|did i (order|buy))"],
+      "topic": "items",
+      "routes": {"check_order_status": 14},
+      "tool_question": "What did I order last week?"
+    },
+    {
+      "id": "how_much",
+      "match": ["how much did i pay", "what did i pay", "how much was (it|my order)"],
+      "topic": "price",
+      "routes": {"check_order_status": 5, "reply": 4},
+      "replies": ["I need your email address to look up your order details. Could you provide that for me?"]
+    },
+    {
+      "id": "out_of_scope",
+      "match": ["in stock", "stock level", "recommend", "which telescope", "compatib", "discount", "promo"],
+      "topic": "none",
+      "routes": {"reply": 1},
+      "replies": ["I can help with order status and refunds, but I don't have visibility into stock levels or product details — the product page on the site has the latest information. Is there anything order-related I can help with?"]
+    },
+    {
+      "id": "greeting",
+      "match": ["^\\s*(hi|hello|hey)\\b[^?]{0,20}$"],
+      "topic": "none",
+      "routes": {"reply": 1},
+      "replies": ["Hi! I can help with order status, shipping, and refunds. What can I do for you?"]
+    }
+  ],
+  "fallback_scenarios": [
+    {
+      "id": "generic_refund",
+      "match": ["refund", "return", "money back"],
+      "topic": "refund",
+      "routes": {"process_refund": 1, "check_order_status": 1}
+    },
+    {
+      "id": "generic_order",
+      "match": ["order", "ship", "track", "deliver", "arriv", "package", "paid"],
+      "topic": "status",
+      "routes": {"check_order_status": 1}
+    },
+    {
+      "id": "generic_other",
+      "match": [""],
+      "topic": "none",
+      "routes": {"reply": 1},
+      "replies": ["I can help with order status, shipping, and refunds, but I'm not able to help with that one. If it's about an order, let me know and I'll look it up — otherwise support@telescopeshop.example can help."]
+    }
+  ],
+  "preamble_share": 0.6,
+  "preambles": {
+    "check_order_status": [
+      "I'll look up your recent orders for you.",
+      "I'll check the status of your order right away.",
+      "I'll look up your order for you.",
+      "I'll check the shipping status of your order right away.",
+      "I'll pull up your recent orders for you."
+    ],
+    "process_refund": [
+      "Let me process the refund for that order.",
+      "I'll get that refund started for you now."
+    ]
+  },
+  "ask_email": ["I can help with that — could you share the email address you used for the order?"],
+  "status_sentences": {
+    "processing": "Your order is still being prepared at the warehouse and hasn't been handed to the carrier yet.",
+    "shipped": "Your order has shipped and is on its way.",
+    "in_transit": "Your order is in transit and on track.",
+    "delivered": "Your order has been delivered.",
+    "on_its_way": "Your order is on its way and hasn't been delivered yet."
+  },
+  "supervisor_replies": {
+    "status": [
+      "{status_sentence} The estimated delivery date is {eta}. Your tracking ID is {tracking_id} — you can use that to check for more detailed updates from the carrier if you'd like.",
+      "{status_sentence} It should arrive by {eta}. If you need the tracking number so you can follow it in detail, let me know.",
+      "{status_sentence} Expected delivery is {eta}. If it hasn't updated by then, let me know and I can check again."
+    ],
+    "status.delivered": [
+      "Your order was delivered on {eta}. If you have any issues with the items or didn't receive the package, let me know and I can help.",
+      "Your package has been delivered — the carrier marked it delivered on {eta}. If it isn't there, check with neighbours or your building's reception, then let me know and I can help."
+    ],
+    "status.on_its_way": [
+      "Your order is on its way and will be delivered on {eta}. Your tracking ID is {tracking_id} if you'd like to follow it with the carrier.",
+      "Your order has left the warehouse and will be delivered on {eta}. If it hasn't arrived by then, let me know and I can check again."
+    ],
+    "lost.on_its_way": [
+      "Your order isn't lost — it's on its way and will be delivered on {eta}. If it doesn't arrive by then, or the carrier marks it as lost, let me know and I'll process a refund right away."
+    ],
+    "tracking": [
+      "Your tracking number is {tracking_id}. {status_sentence} The estimated delivery date is {eta}.",
+      "Here's your tracking number: {tracking_id}. {status_sentence} You can use it to follow the package with the carrier."
+    ],
+    "items": [
+      "You have one recent order, placed on {order_date}. It contains {items}, {total} in total. {status_sentence} Is there anything specific about this order you'd like help with?",
+      "Your order from {order_date} contains {items}. Your total was {total}.\n\nI can see the product codes but don't have the product names in this view — your order confirmation email has them. Is there anything else I can help with regarding this order?"
+    ],
+    "items.many": [
+      "You have {order_count} orders on file. The most recent one, placed on {order_date}, contains {items} ({total}). {status_sentence} Would you like details on any of the others?",
+      "I can see {order_count} orders on your account. The most recent, from {order_date}, contains {items} and came to {total}. Which order would you like to look at?"
+    ],
+    "price": [
+      "Your order total was {total}. That covers {items}.\n\nIs there anything else you need help with regarding this order?"
+    ],
+    "return": [
+      "I see you have one recent order placed on {order_date}. {status_sentence} It includes {items}, totalling {total}.\n\nAre you looking to return this order? If something's wrong with it — damaged, defective, or just not what you wanted — I can process the refund for you."
+    ],
+    "refund_item": [
+      "I see your order contains {items}. Which of those is the telescope you'd like refunded? Once you confirm, I'll process the refund for you."
+    ],
+    "refund": [
+      "{apology}I've issued a refund for your order. The funds should appear back on your original payment method within 3–5 business days if you paid by card, or 5–10 business days if you used a bank transfer.\n\nYour refund reference is {refund_txn} if you need to follow up.",
+      "The refund has been issued. The funds should appear back on your original payment method within 3–5 business days if you paid by card, or 5–10 business days for a bank transfer. Your refund reference is {refund_txn}."
+    ],
+    "refund.failed": [
+      "I wasn't able to process that refund — our system reported: {refund_error}. If you think that's wrong, please email support@telescopeshop.example with your order number and they'll take a look."
+    ],
+    "refund.confirm": [
+      "I found your most recent order, {order_id}, placed on {order_date}. Would you like me to go ahead and refund it?",
+      "I can see order {order_id} from {order_date}. Just to confirm before I process anything — is this the order you'd like refunded?"
+    ],
+    "refund.choose": [
+      "I can see {order_count} orders on your account. Which one would you like refunded? The most recent is {order_id} from {order_date} ({total})."
+    ],
+    "refund_timing": [
+      "Your refund was processed on {order_date}. For card refunds, funds typically appear within 3–5 business days, though some banks release them faster. If you used a bank transfer it can take up to 10 business days. If the funds don't appear within a week, let me know and I can look into it further."
+    ],
+    "lost": [
+      "{status_sentence} The carrier hasn't marked it as lost, so it's still on its way to you. If it doesn't arrive by {eta}, or if the carrier later marks it as lost, let me know and I'll process a refund right away."
+    ],
+    "lost.processing": [
+      "Your order is still being processed at the warehouse and hasn't dispatched yet, so it can't be lost — the carrier hasn't had it. Give it another 24–48 hours to dispatch. If it still hasn't moved by then, or the carrier marks it as lost once it's in transit, let me know and I can refund it immediately."
+    ],
+    "lost.delivered": [
+      "The carrier shows your order as delivered on {eta}. If it isn't there, check with neighbours or your building's reception first. If you still can't find it, let me know and I'll process a refund."
+    ],
+    "pasted": [
+      "I'm sorry you've been bounced between agents — let me be direct. I couldn't find order {order_ref} under your email address, but I can see order {order_id} placed on {order_date}. {status_sentence} The estimated delivery is {eta}.\n\nIf that isn't the order from your emails, please forward the thread to support@telescopeshop.example so they can trace {order_ref} directly. If it won't arrive in time, I can refund it for you."
+    ],
+    "no_orders": [
+      "I couldn't find any orders under {email}. Could you double-check the email address you used at checkout?"
+    ],
+    "tool_error": [
+      "I'm having trouble reaching our order system right now. Please try again in a few minutes, or email support@telescopeshop.example if it's urgent."
+    ],
+    "generic": [
+      "Here's what I found: {summary}"
+    ]
+  },
+  "order_agent_replies": {
+    "status": [
+      "Here is the status of your most recent order:\n\n**Order ID:** {order_id}  \n**Order Status:** {order_status}  \n**Created At:** {created_date}  \n**Shipping Tracking ID:** {tracking_id}  \n**Shipping Status:** {shipping_status}  \n**Estimated Delivery Date:** {eta_iso}\n",
+      "Your order (ID: {order_id}) was placed on {created_date} and is currently **{shipping_status}**. The estimated delivery date is **{eta_iso}**. The tracking number is **{tracking_id}**.\n",
+      "Your order (ID: {order_id}) is currently **{shipping_status}** and is expected to be delivered by **{eta_iso}**.\n"
+    ],
+    "details": [
+      "You have one recent order:\n\nOrder ID: {order_id}\nStatus: {order_status}\nDate: {created_date}\nItems: {items}\nTotal: {total}\nShipping address: {address}\nTracking number: {tracking_id}\n",
+      "Here's a concise summary of your recent order:\n\n**Order ID:** {order_id}  \n**Status:** {order_status}  \n**Date:** {created_date}  \n**Items:** {items}  \n**Total Cost:** {total}  \n**Shipping Address:** {address}\n"
+    ],
+    "details_status": [
+      "You have one recent order:\n\nOrder ID: {order_id}\nStatus: {order_status}\nDate: {created_date}\nItems: {items}\nTotal: {total}\nShipping address: {address}\nTracking number: {tracking_id}\nShipping status: {shipping_status}\nEstimated delivery: {eta_iso}\n"
+    ],
+    "many": [
+      "You have {order_count} orders. The most recent one:\n\nOrder ID: {order_id}\nStatus: {order_status}\nDate: {created_date}\nItems: {items}\nTotal: {total}\nTracking number: {tracking_id}\n"
+    ],
+    "not_found": [
+      "The order {order_ref} was not found in the system. However, I did locate one order associated with your email address:\n\n- **Order ID**: {order_id}  \n- **Status**: {order_status}  \n- **Created**: {created_date}  \n- **Tracking ID**: {tracking_id}  \n- **Shipping Status**: {shipping_status}  \n- **Estimated Delivery**: {eta_iso}\n"
+    ],
+    "no_orders": ["No orders were found for {email}."],
+    "tool_error": ["The {tool} tool failed: {error}. I could not complete the lookup."]
+  },
+  "refund_agent_replies": {
+    "success": [
+      "<thinking> The refund process was successful. The refund transaction ID is `{refund_txn}`. I will now inform the customer.</thinking>\n\nThe refund for your order (`{order_id}`) has been processed successfully. The refund transaction ID is `{refund_txn}`.\n",
+      "The refund for order {order_id} was processed successfully. The refund transaction ID is `{refund_txn}`.\n"
+    ],
+    "failed": ["The refund for order {order_id} failed: {refund_error}.\n"],
+    "choose": ["There are {order_count} orders for {email}:\n{order_list}\nPlease confirm which order to refund.\n"],
+    "no_orders": ["No orders were found for {email}, so no refund was processed.\n"],
+    "tool_error": ["The {tool} tool failed: {error}. No refund was processed.\n"]
+  }
+}
