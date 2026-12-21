@@ -32,6 +32,7 @@ import {
   type CompletedScorers,
   type EvaluatedContext,
 } from './eval/index.js';
+import { evaluateFlag } from './flags.js';
 
 const KAFKA_ADDR = process.env.KAFKA_ADDR;
 if (!KAFKA_ADDR) {
@@ -57,6 +58,7 @@ const EVAL_SAMPLE_RATE = (() => {
   const n = Number(raw);
   return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.1;
 })();
+const EMULATED_EVAL_SAMPLE_RATE = 0.5;
 
 const kafka = new Kafka({ brokers: [KAFKA_ADDR], clientId: 'llm-evals' });
 const consumer = kafka.consumer({ groupId: 'llm-evals' });
@@ -200,7 +202,8 @@ async function runPhase1(
   // Probabilistic sample BEFORE any work — keeps us from paying for parse,
   // attribute extraction, or the three scorer Bedrock calls on the 90%
   // we're not scoring this batch.
-  if (Math.random() >= EVAL_SAMPLE_RATE) return null;
+  const sampleRate = (await evaluateFlag('llmEmulation', false)) ? EMULATED_EVAL_SAMPLE_RATE : EVAL_SAMPLE_RATE;
+  if (Math.random() >= sampleRate) return null;
 
   const spanAttrs = attrMap(span.attributes);
   const serviceName = String(resourceAttrs['service.name'] ?? '');
