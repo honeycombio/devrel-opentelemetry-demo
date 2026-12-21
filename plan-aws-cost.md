@@ -73,6 +73,26 @@ That link works only once these commits are pushed.
 On every `metrics` query, filter `aws.exporter.arn` ends-with
 `aws-billing-to-honeycomb`. That skips a duplicate set of test points.
 
+### EKS: extended support explains the EKS line
+
+EKS bills about $31/day because two clusters are still on Kubernetes 1.34,
+which entered extended support on Dec 1 2026. Extended support costs
+$0.60/hr per cluster, against $0.10/hr for standard support:
+
+- `main-eksCluster-6a6e98a`: devrel-demo-aws, eu-west-1, 1.34.
+- `battleships-dev-eks`: us-east-1, 1.34. Not ours.
+- `main-eksCluster-f5e296b`: eu-west-1, 1.36, standard support.
+
+The devrel-demo cluster is defined in `infra-aws/ekscluster.ts` in
+`honeycombio/devrel-opentelemetry-demo-infra`. It sets no `version:`, which
+is how it fell into extended support. It also hard-codes 15 m6a.xlarge nodes.
+Pods request only about 15% of the CPU and 21% of the memory. What limits
+the node count is pods: 277 pods at 58 per node needs at least 5 nodes, and
+8 leaves headroom. There's no cluster autoscaler, and no metrics-server
+(`kubectl top` fails), so the usage figures are requests, not actual use.
+Lowering `desiredCapacity` terminates nodes without draining them, so
+cordon and drain first.
+
 ### 2. Find out what the AWS Marketplace charge is
 
 It's the biggest line: about $620 month to date, more than EC2. It's also
