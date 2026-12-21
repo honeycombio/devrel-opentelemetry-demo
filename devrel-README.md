@@ -315,17 +315,20 @@ scheduled windows are not affected.
 
 ## Emulated LLMs (llmEmulation flag)
 
-The `llmEmulation` flag stops store-chat and llm-evals from calling Bedrock. It is on by default in every
-environment, prod included; turn it off in flagd-ui to call real Bedrock. With it on, the load generator's store-chat
-tasks also run in local namespaces, because emulated chats cost nothing.
+The `llmEmulation` flag stops store-chat and llm-evals from calling Bedrock. It contains cost, so it is on by default
+in every environment, prod included. Turn it off in flagd-ui to call real Bedrock. flagd reloads
+`src/flagd/demo.flagd.json` when its pod restarts, so a deploy or a `rollout restart deploy/flagd` turns it back on.
+With it on, the load generator's store-chat tasks also run in local namespaces, because emulated chats cost nothing.
 
 - **store-chat** keeps Strands, the tools, and the spans unchanged. Only the Bedrock call is replaced, by
   `src/storechat/llm_emulator.py`. Each question takes one of the routes the real model took for that kind of
   question, weighted by how often it took each one, and calls the real tools. The emulator writes the reply from the
   tool results. Input tokens grow with the real prompt, so a long order history or a pasted email thread costs more,
-  as it does on Bedrock. Latency and cache reads follow the prod numbers too.
+  as it does on Bedrock. Reply length, time to first token, and generation speed are drawn from distributions
+  fitted to prod Bedrock calls, so the same question takes a different time and length on each turn.
 - **llm-evals** scores with deterministic rules (`src/llm-evals/src/eval/rules.ts`) instead of the Haiku judge, so
-  the same chat always gets the same score. Hallucination checks each claim's IDs, dates, and amounts against the
+  the same chat always gets the same score. It scores half of the final replies instead of `EVAL_SAMPLE_RATE` (10% by
+  default), because rule scoring is free. Hallucination checks each claim's IDs, dates, and amounts against the
   grounding; Relevance compares topics; Bias looks for the tone problems the handbook rules out.
 - Emulated spans carry `demo.gen_ai.emulated = true`. They keep the real model IDs, so Honeycomb's cost estimates on
   them show what Bedrock would have charged.
