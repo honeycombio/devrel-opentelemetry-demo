@@ -315,8 +315,9 @@ scheduled windows are not affected.
 
 ## Emulated LLMs (llmEmulation flag)
 
-Turn on the `llmEmulation` flag in flagd-ui to stop store-chat and llm-evals from calling Bedrock. It is off by
-default, so every environment calls Bedrock until someone turns it on. With it on, the load generator's store-chat
+The `llmEmulation` flag stops store-chat and llm-evals from calling Bedrock. It is on by default in local namespaces
+(`./run` sets it when it writes the flagd ConfigMap) and off in prod, which reads `src/flagd/demo.flagd.json` as is.
+Turn it off in flagd-ui to call real Bedrock from a local namespace. With it on, the load generator's store-chat
 tasks also run in local namespaces, because emulated chats cost nothing.
 
 - **store-chat** keeps Strands, the tools, and the spans unchanged. Only the Bedrock call is replaced, by
