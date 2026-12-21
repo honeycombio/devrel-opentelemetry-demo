@@ -1,0 +1,4 @@
+change_type: bug_fix
+component: ci
+note: Build release images for linux/amd64 only, without QEMU, because emulated arm64 builds crashed at random (SIGILL in npm ci) and no deploy uses arm64 images
+issues: []
