@@ -1,4 +1,4 @@
-strands-agents[otel]
+strands-agents[otel]==1.70.0
 strands-agents-tools
 fastapi
 uvicorn[standard]
