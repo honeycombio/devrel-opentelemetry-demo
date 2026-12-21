@@ -1,0 +1,7 @@
+change_type: bug_fix
+
+component: docker
+
+note: Exclude Python virtualenvs and caches (`venv`, `.venv`, `__pycache__`, `*.pyc`) from image build contexts, so a local `src/storechat/venv` is no longer copied into the store-chat image.
+
+issues: [67]
