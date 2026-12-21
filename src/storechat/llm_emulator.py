@@ -16,7 +16,7 @@ import string
 import threading
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
@@ -47,24 +47,33 @@ def _converse_stream(role: str, *, modelId: str, messages: list, system: list | 
     calibration = _CALIBRATION[role]
     step = calibration["tool" if turn.get("tool") else "final"]
     answers_tool_result = any("toolResult" in b for b in messages[-1]["content"])
-    if "output_tokens" in step and (turn.get("tool") or answers_tool_result):
+    lengths = turn.pop("output_tokens", None) or step.get("output_tokens")
+    if lengths and (turn.get("tool") or answers_tool_result):
         own_tokens = _output_tokens(turn, calibration["tool_call_tokens"])
-        _vary_length(role, turn, calibration["tool_call_tokens"], min(_sample(step["output_tokens"]), 4 * own_tokens))
+        _vary_length(role, turn, calibration["tool_call_tokens"], min(_sample(lengths), 4 * own_tokens))
+    turn.pop("topic", None)
 
     usage = _usage(role, messages, turn, modelId)
     prompt_tokens = usage["inputTokens"] + usage.get("cacheReadInputTokens", 0) + usage.get("cacheWriteInputTokens", 0)
-    ttft = _sample(step["ttft_ms"]) + calibration["ttft_ms_per_1k_prompt_tokens"] * (
-        prompt_tokens - calibration["typical_prompt_tokens"]
-    ) / 1000
+    extra_prompt_k = (prompt_tokens - calibration["typical_prompt_tokens"]) / 1000
+    ttft = _sample(step["ttft_ms"]) + calibration["ttft_ms_per_1k_prompt_tokens"] * extra_prompt_k
     if random.random() < _DATA["slow_start"]["probability"]:
         ttft *= _sample(_DATA["slow_start"]["multiplier"])
-    generation = usage["outputTokens"] * _sample(step["ms_per_output_token"])
+    ms_per_token = _sample(step["ms_per_output_token"]) + calibration.get("ms_per_token_per_1k_prompt_tokens", 0) * max(0, extra_prompt_k)
+    generation = usage["outputTokens"] * ms_per_token
     return {"stream": _events(turn, usage, max(ttft, 50), generation)}
 
 
 def _vary_length(role: str, turn: dict, tool_call_tokens: int, target_tokens: float) -> None:
     """Pad a turn toward a sampled length, since the same question gets short or long answers."""
-    pool = _DATA["elaborations"]["preamble" if turn.get("tool") else role]
+    pools = _DATA["elaborations"]
+    if turn.get("tool"):
+        pool = pools["preamble"] + pools.get(f"preamble_{turn['tool'][0]}", [])
+    elif role == "supervisor":
+        groups = ["general"] + pools["supervisor_topics"].get(turn.get("topic"), [])
+        pool = [s for group in groups for s in pools["supervisor"][group]]
+    else:
+        pool = pools[role]
     text = turn.get("text") or ""
     closing = ""
     if not turn.get("tool"):
@@ -111,7 +120,12 @@ def _events(turn: dict, usage: dict, ttft_ms: float, generation_ms: float):
 
 def _usage(role: str, messages: list, turn: dict, model_id: str) -> dict:
     calibration = _CALIBRATION[role]
-    input_tokens = round(calibration["input_base"] + calibration["input_per_char"] * _content_chars(messages))
+    other_chars, customer_chars = _content_chars(messages)
+    input_tokens = round(
+        calibration["input_base"]
+        + calibration["input_per_char"] * other_chars
+        + calibration.get("input_per_customer_char", calibration["input_per_char"]) * customer_chars
+    )
     output_tokens = _output_tokens(turn, calibration["tool_call_tokens"])
     usage = {"inputTokens": input_tokens, "outputTokens": output_tokens}
 
@@ -127,17 +141,21 @@ def _usage(role: str, messages: list, turn: dict, model_id: str) -> dict:
     return usage
 
 
-def _content_chars(messages: list) -> int:
-    total = 0
+def _content_chars(messages: list) -> tuple[int, int]:
+    """Count characters of model and tool content, and of the customer's own prose, which takes fewer tokens per character."""
+    other, customer = 0, 0
     for message in messages:
         for block in message["content"]:
             if "text" in block:
-                total += len(block["text"])
+                if message["role"] == "user":
+                    customer += len(block["text"])
+                else:
+                    other += len(block["text"])
             elif "toolUse" in block:
-                total += len(json.dumps(block["toolUse"]["input"]))
+                other += len(json.dumps(block["toolUse"]["input"]))
             elif "toolResult" in block:
-                total += len(_tool_result_text(block["toolResult"]))
-    return total
+                other += len(_tool_result_text(block["toolResult"]))
+    return other, customer
 
 
 def _output_tokens(turn: dict, tool_call_tokens: int) -> int:
@@ -415,8 +433,10 @@ def _supervisor(messages: list) -> dict:
         else:
             answering = False
 
+    lengths = scenario.get("output_tokens", {})
     if tool_results:
-        return {"text": _supervisor_reply(scenario, question, _tool_result_text(tool_results[0]), tool_results[0], email)}
+        text, topic = _supervisor_reply(scenario, question, _tool_result_text(tool_results[0]), tool_results[0], email)
+        return {"text": text, "topic": topic, "output_tokens": lengths.get("final")}
 
     routes = scenario["routes"]
     if answering:
@@ -431,7 +451,7 @@ def _supervisor(messages: list) -> dict:
     tool_question = scenario.get("tool_question", "{question}").format(
         question=question[:300], order_ref=order_ref.group(0) if order_ref else "my order"
     )
-    turn = {"tool": (route, {"question": tool_question, "email": email})}
+    turn = {"tool": (route, {"question": tool_question, "email": email}), "output_tokens": lengths.get("tool")}
     if scenario.get("preamble"):
         turn["text"] = random.choice(scenario["preamble"])
     elif random.random() < _DATA["preamble_share"]:
@@ -439,12 +459,12 @@ def _supervisor(messages: list) -> dict:
     return turn
 
 
-def _supervisor_reply(scenario: dict, question: str, summary: str, result: dict, email: str | None) -> str:
+def _supervisor_reply(scenario: dict, question: str, summary: str, result: dict, email: str | None) -> tuple[str, str]:
     table = _DATA["supervisor_replies"]
     if result.get("status") == "error" or re.search(r"tool failed", summary):
-        return _reply(table, ["tool_error"], {})
+        return _reply(table, ["tool_error"], {}), "none"
     if re.search(r"No orders were found", summary):
-        return _reply(table, ["no_orders"], {"email": email or "that address", "summary": summary})
+        return _reply(table, ["no_orders"], {"email": email or "that address", "summary": summary}), "none"
 
     facts = _facts_from_summary(summary)
     facts["apology"] = "I'm sorry to hear the item arrived damaged. " if re.search(r"damaged|broken", question, re.I) else ""
@@ -459,10 +479,9 @@ def _supervisor_reply(scenario: dict, question: str, summary: str, result: dict,
         keys.append(f"{topic}.many")
     if "shipping_status" in facts:
         keys.append(f"{topic}.{facts['shipping_status']}")
-    if "shipping_status" in facts:
-        keys.append(f"status.{facts['shipping_status']}")
     keys += [topic, "status" if "shipping_status" in facts else "items"]
-    return _reply(table, keys, facts | {"summary": re.sub(r"\*\*|`|<thinking>.*?</thinking>\s*", "", summary, flags=re.S).strip()})
+    summary = re.sub(r"\*\*|`|<thinking>.*?</thinking>\s*", "", summary, flags=re.S).strip()
+    return _reply(table, keys, facts | {"summary": summary}), "refund_done" if "refund_txn" in facts else topic
 
 
 def _facts_from_summary(summary: str) -> dict:
@@ -476,12 +495,15 @@ def _facts_from_summary(summary: str) -> dict:
         facts["refund_txn"] = m.group(1)
     if m := re.search(r"failed: ([^.\n]+)", summary):
         facts["refund_error"] = m.group(1)
+    eta = re.search(r"\b(\d{4}-\d{2}-\d{2})\b", summary)
+    if eta:
+        facts["eta"] = _long_date(eta.group(1))
     if m := re.search(r"\b(processing|shipped|in_transit|in transit|delivered)\b", summary, re.I):
         status = m.group(1).lower().replace(" ", "_")
+        if status == "delivered" and eta and eta.group(1) > datetime.now(timezone.utc).date().isoformat():
+            status = "on_its_way"
         facts["shipping_status"] = status
         facts["status_sentence"] = _DATA["status_sentences"][status]
-    if m := re.search(r"\b(\d{4}-\d{2}-\d{2})\b", summary):
-        facts["eta"] = _long_date(m.group(1))
     if m := re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}", summary):
         facts["order_date"] = m.group(0)
     if m := re.search(r"Total(?: Cost)?:\**\s*(\$[\d,]+\.\d\d(?: [A-Z]{3})?)", summary):
