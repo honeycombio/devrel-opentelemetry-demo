@@ -58,7 +58,7 @@ const EVAL_SAMPLE_RATE = (() => {
   const n = Number(raw);
   return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.1;
 })();
-const EMULATED_EVAL_SAMPLE_RATE = 0.5;
+const EMULATED_EVAL_SAMPLE_RATE = 1;
 
 const kafka = new Kafka({ brokers: [KAFKA_ADDR], clientId: 'llm-evals' });
 const consumer = kafka.consumer({ groupId: 'llm-evals' });

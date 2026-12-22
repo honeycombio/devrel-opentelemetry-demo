@@ -327,9 +327,9 @@ With it on, the load generator's store-chat tasks also run in local namespaces, 
   as it does on Bedrock. Reply length, time to first token, and generation speed are drawn from distributions
   fitted to prod Bedrock calls, so the same question takes a different time and length on each turn.
 - **llm-evals** scores with deterministic rules (`src/llm-evals/src/eval/rules.ts`) instead of the Haiku judge, so
-  the same chat always gets the same score. It scores half of the final replies instead of `EVAL_SAMPLE_RATE` (10% by
-  default), because rule scoring is free. Hallucination checks each claim's IDs, dates, and amounts against the
-  grounding; Relevance compares topics; Bias looks for the tone problems the handbook rules out.
+  the same chat always gets the same score. It scores every final reply instead of sampling at `EVAL_SAMPLE_RATE` (10% by
+  default), because rule scoring is free, so every turn of every store-chat conversation has an eval. Hallucination
+  checks each claim's IDs, dates, and amounts against the grounding; Relevance compares topics; Bias looks for the tone problems the handbook rules out.
 - Emulated spans carry `demo.gen_ai.emulated = true`. They keep the real model IDs, so Honeycomb's cost estimates on
   them show what Bedrock would have charged.
 
