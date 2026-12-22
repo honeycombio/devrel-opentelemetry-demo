@@ -281,8 +281,9 @@ config:
     #      attributes onto the parent span. Pure copy, no math.
     #   2. genai_canonicalize_token_names — rename cache attributes to the
     #      semconv 1.41 canonical dotted form (covers both sources).
-    #   3. genai_fix_token_counts         — reconstruct semconv-correct token
-    #      counts (input_tokens must include cached tokens).
+    #   3. genai_fix_token_counts         — derive
+    #      demo.gen_ai.usage.uncached_input_tokens from input_tokens (which
+    #      already includes cached tokens).
 
     # 1. COPY TO SPAN — Strands emits messages + usage on a
     #    `gen_ai.client.inference.operation.details` span event; copy each
@@ -329,11 +330,15 @@ config:
     # 3. FIX TOKEN COUNTS — runs on span attributes only, after names are
     #    canonical. Covers Strands (events).
     #
-    #    ASSUMPTION: our SDKs report gen_ai.usage.input_tokens as the UNCACHED
-    #    portion only (raw Bedrock inputTokens), with cache read/creation counted
-    #    separately. Verified for Strands. If an SDK is ever
-    #    upgraded to emit semconv-compliant input_tokens (already inclusive of
-    #    cached tokens), revisit — the additive step below would double-count.
+    #    ASSUMPTION: our SDKs report gen_ai.usage.input_tokens as the semconv
+    #    1.41 total prompt size, already INCLUDING cache read and creation
+    #    tokens. Verified for Strands >= 1.54.0 (tracer emits
+    #    _total_prompt_tokens(usage)); older Strands emitted the uncached
+    #    portion only and needed the cache tokens added back. This step must
+    #    therefore NOT add them again — doing so double-counts. If an SDK ever
+    #    emits input_tokens EXCLUDING cache tokens, revisit. Strands is pinned
+    #    in src/storechat/requirements.txt so a change in token semantics
+    #    arrives in a reviewed commit.
     transform/genai_fix_token_counts:
         error_mode: ignore
         trace_statements:
@@ -341,11 +346,6 @@ config:
               conditions:
                   - attributes["gen_ai.usage.input_tokens"] != nil
               statements:
-                  # Roll both cache components into input_tokens so it reflects the
-                  # full prompt size. Semconv 1.41: cache_read.input_tokens and
-                  # cache_creation.input_tokens SHOULD be included in input_tokens.
-                  - set(attributes["gen_ai.usage.input_tokens"], attributes["gen_ai.usage.input_tokens"] + attributes["gen_ai.usage.cache_read.input_tokens"]) where attributes["gen_ai.usage.cache_read.input_tokens"] != nil
-                  - set(attributes["gen_ai.usage.input_tokens"], attributes["gen_ai.usage.input_tokens"] + attributes["gen_ai.usage.cache_creation.input_tokens"]) where attributes["gen_ai.usage.cache_creation.input_tokens"] != nil
                   # demo.* convenience metric: input tokens NOT served from cache
                   # — i.e. processed fresh this turn (uncached + newly cached),
                   # which is the full input minus what was read from cache. Newly
