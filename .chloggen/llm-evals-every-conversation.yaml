@@ -1,0 +1,9 @@
+change_type: enhancement
+
+component: llm-evals
+
+note: With the `llmEmulation` flag on, score every store-chat turn instead of half of them, so every turn of every conversation has an eval. Rule scoring is free; the Bedrock judge keeps sampling at `EVAL_SAMPLE_RATE`.
+
+issues: [68]
+
+subtext:
