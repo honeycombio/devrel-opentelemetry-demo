@@ -128,6 +128,16 @@ This version gets the cluster-level collector data, with kubernetes events. This
 
 The k8s namespace for this one is devrel-demo.
 
+## What does this cost? (AWS spend)
+
+AWS cost data for our sandbox account (657166037864) is exported to Honeycomb: **dogfood**, team `devrel-demo`, environment [`aws-cost`](https://ui-dogfood.honeycomb.io/devrel-demo/environments/aws-cost/).
+
+Start with the [AWS sandbox cost board](https://ui-dogfood.honeycomb.io/devrel-demo/environments/aws-cost/board/rGkb6DSmMnJ). It shows month-to-date spend by AWS service.
+
+To query it yourself, use the `metrics` dataset: `MAX(amazonaws.com/AWS/Billing/EstimatedCharges)` grouped by `Dimensions.ServiceName`, filtered to `aws.exporter.arn` ends-with `aws-billing-to-honeycomb`. These are AWS's running estimates for the month, so don't `SUM` them over time. The row with no service name is AWS's total, which leaves out Marketplace (that's where Claude on Bedrock shows up).
+
+How the export is set up: [deploy/aws-cost-to-honeycomb.md](deploy/aws-cost-to-honeycomb.md). Findings and next steps: [plan-aws-cost.md](plan-aws-cost.md).
+
 ## Demo stories
 
 Some scenarios in this repo are stories: real code, shipped through ordinary PRs and releases, that behaves
