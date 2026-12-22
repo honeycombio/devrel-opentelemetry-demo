@@ -48,7 +48,7 @@ const FrontendTracer = async () => {
 
   const sdk = startBrowserSdk({
     serviceName: NEXT_PUBLIC_OTEL_SERVICE_NAME,
-    resourceAttributes: browserDetector.detect().attributes,
+    resourceDetectors: [browserDetector],
     traces: {
       processors: [
         createSessionSpanProcessor(sessionManager),
