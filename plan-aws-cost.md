@@ -1,6 +1,7 @@
 # Plan: AWS cost data in Honeycomb
 
-Status: CloudWatch billing estimates stream into Honeycomb and work. The bill
+Status: CloudWatch billing estimates stream into Honeycomb and work. The AWS
+Marketplace line turned out to be Bedrock models. The bill
 export (CUR 2.0) part, which was the main plan, isn't started. The next steps
 are below, in order.
 
@@ -93,23 +94,39 @@ the node count is pods: 277 pods at 58 per node needs at least 5 nodes, and
 Lowering `desiredCapacity` terminates nodes without draining them, so
 cordon and drain first.
 
-### 2. Find out what the AWS Marketplace charge is
+### 2. The AWS Marketplace charge is Bedrock models: done
 
-It's the biggest line: about $620 month to date, more than EC2. It's also
-invisible in AWS's own total. A guess to check: models other than Amazon's
-own on Bedrock (Claude, for example) are billed through AWS Marketplace, and
-Marketplace jumped on the same days Bedrock did. One way to check:
+CloudWatch's `AWSMarketplace` line is models on Bedrock that aren't Amazon's
+own. Cost Explorer itemizes it: each model is its own SERVICE, named
+`<model> (Amazon Bedrock Edition)`. There is no service called
+"AWS Marketplace", so a filter on that name matches nothing.
+
+Month to date through Dec 22, unblended:
+
+| Service | USD |
+|---|---|
+| Claude Haiku 4.5 (Amazon Bedrock Edition) | 678 |
+| Amazon Bedrock | 116 |
+| Claude Opus 5.5 (Amazon Bedrock Edition) | 45 |
+| Claude Sonnet 4.5 (Amazon Bedrock Edition) | 23 |
+| Amazon Bedrock AgentCore | 14 |
+| OpenAI GPT-5.6 Terra (Amazon Bedrock Edition) | 5 |
+
+That's about $880 for Bedrock in all, the biggest cost. EKS is next at $641.
+Haiku 4.5 alone is $678. Which caller uses it is the next question; storechat
+and the agent services are the likely ones.
+
+The query, at $0.01 a call:
 
 ```bash
-aws ce get-cost-and-usage --time-period Start=2026-12-01,End=2026-12-18 \
+aws ce get-cost-and-usage --region us-east-1 \
+  --time-period Start=2026-12-01,End=2026-12-23 \
   --granularity MONTHLY --metrics UnblendedCost \
-  --filter '{"Dimensions":{"Key":"SERVICE","Values":["AWS Marketplace"]}}' \
-  --group-by Type=DIMENSION,Key=USAGE_TYPE
+  --group-by Type=DIMENSION,Key=SERVICE
 ```
 
-If that filter matches nothing, find the service's exact name first with
-`aws ce get-dimension-values --dimension SERVICE`. Each Cost Explorer API call
-costs $0.01.
+Cost Explorer's figures run higher than CloudWatch's `EstimatedCharges` for
+the same services: EKS shows $641 here and $539 there.
 
 ### 3. Try a CUR 2.0 export from this account
 
