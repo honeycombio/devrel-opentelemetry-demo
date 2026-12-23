@@ -27,3 +27,15 @@ src/*/*/Dockerfile
 src/cartservice/src/bin
 src/cartservice/src/obj
 ###################################
+
+###################################
+# python virtualenvs and caches
+**/venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+###################################
