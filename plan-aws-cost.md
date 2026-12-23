@@ -113,8 +113,15 @@ Month to date through Dec 22, unblended:
 | OpenAI GPT-5.6 Terra (Amazon Bedrock Edition) | 5 |
 
 That's about $880 for Bedrock in all, the biggest cost. EKS is next at $641.
-Haiku 4.5 alone is $678. Which caller uses it is the next question; storechat
-and the agent services are the likely ones.
+Haiku 4.5 alone is $678, about $24/day before Dec 18 and $30/day after.
+
+Ken's `llmEmulation` flag (#68, released in 3.2.1, on by default) swaps
+store-chat's and llm-evals' Bedrock calls for an emulator. In the CloudWatch
+stream the `AWSMarketplace` estimate had been climbing about $10 every six
+hours. After the release it rose by one more delayed update, then about $4.50
+over the next 18 hours, and not at all in the last six. Cost Explorer will
+show it as a drop in the daily Haiku line from Dec 22 on; it runs about a day
+behind. Whatever still spends on Bedrock after that isn't store-chat.
 
 The query, at $0.01 a call:
 
