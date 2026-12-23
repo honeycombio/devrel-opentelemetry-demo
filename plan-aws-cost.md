@@ -69,7 +69,6 @@ The `create-honeycomb-board` skill says there's no update tool; that's out of
 date.
 
 The text panel links to `deploy/aws-cost-to-honeycomb.md` on GitHub `main`.
-That link works only once these commits are pushed.
 
 On every `metrics` query, filter `aws.exporter.arn` ends-with
 `aws-billing-to-honeycomb`. That skips a duplicate set of test points.
