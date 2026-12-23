@@ -136,6 +136,8 @@ Start with the [AWS sandbox cost board](https://ui-dogfood.honeycomb.io/devrel-d
 
 To query it yourself, use the `metrics` dataset: `MAX(amazonaws.com/AWS/Billing/EstimatedCharges)` grouped by `Dimensions.ServiceName`, filtered to `aws.exporter.arn` ends-with `aws-billing-to-honeycomb`. These are AWS's running estimates for the month, so don't `SUM` them over time. The row with no service name is AWS's total, which leaves out Marketplace (that's where Claude on Bedrock shows up).
 
+The `AWSMarketplace` line is Bedrock models other than Amazon's, mostly Claude Haiku 4.5. That makes Bedrock our biggest cost. To see it per model, use Cost Explorer (`aws ce get-cost-and-usage`, grouped by `SERVICE`), where each model is its own service, named `<model> (Amazon Bedrock Edition)`. Store-chat's Bedrock calls are now emulated behind the `llmEmulation` flag, which is on by default. Turning it off brings the real cost back.
+
 How the export is set up: [deploy/aws-cost-to-honeycomb.md](deploy/aws-cost-to-honeycomb.md). Findings and next steps: [plan-aws-cost.md](plan-aws-cost.md).
 
 ## Demo stories
